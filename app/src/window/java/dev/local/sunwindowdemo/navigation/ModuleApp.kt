@@ -1,5 +1,7 @@
 package dev.local.sunwindowdemo.navigation
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -409,9 +411,40 @@ private fun PickDetail(onBack: () -> Unit) {
 
 @Composable
 private fun AboutDetail(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    fun open(url: String) {
+        runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
     ShellPage("关于 Amadeus", onBack = onBack) { bottom ->
-        Column(Modifier.fillMaxSize().padding(bottom = bottom)) {
-            // 内容暂留空。
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 24.dp + bottom),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+            GroupTitleSmall("关于")
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceBright,
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Amadeus ${ModuleInfo.managerVersion()}", fontSize = 15.sp)
+                    Text(ModuleInfo.androidVersion(), fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            GroupTitleSmall("链接")
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceBright,
+                modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    ClickRow("GitHub 主页", "https://github.com/abjec125") { open("https://github.com/abjec125") }
+                    Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    ClickRow("项目地址", "https://github.com/abjec125/Amadeus") { open("https://github.com/abjec125/Amadeus") }
+                    Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    ClickRow("酷安主页", "https://www.coolapk.com/u/4279030") { open("https://www.coolapk.com/u/4279030") }
+                }
+            }
         }
     }
 }
