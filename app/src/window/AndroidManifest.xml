@@ -14,5 +14,20 @@
         <provider android:name=".features.suggestions.SuggestionProvider" tools:node="remove" />
         <provider android:name=".features.navbar.NavbarProvider" tools:node="remove" />
         <receiver android:name=".features.suggestions.SuggestionSmsReceiver" tools:node="remove" />
+
+        <!-- ===== Amadeus 长按识屏组件（功能合并） ===== -->
+        <provider android:name=".pick.ConfigProvider"
+            android:authorities="com.amadeus.module.pickconfig"
+            android:exported="true" android:process=":pick" />
+        <provider android:name=".pick.ExtractFileProvider"
+            android:authorities="com.amadeus.module.pickfile"
+            android:exported="false" android:grantUriPermissions="true" />
+        <activity android:name=".pick.SettingsActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity="" />
+        <activity android:name=".pick.ExcludeAppsActivity" android:exported="false" />
+        <activity android:name=".pick.AboutActivity" android:exported="false" />
+        <activity android:name=".pick.SystemShareActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="" />
     </application>
 </manifest>

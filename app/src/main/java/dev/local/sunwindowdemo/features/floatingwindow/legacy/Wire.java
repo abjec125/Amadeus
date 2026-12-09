@@ -191,6 +191,28 @@ final class Wire {
             .putExtra("package",pkg).putExtra("taskId",task).putExtra("token",token).putExtra("predictiveEntry",true)
             .putExtra("hideRecents",new Config(c).hideRecents()));
     }
+    /** 角落缩放：带对角锚点(ax,ay)的 RESIZE/END_RESIZE，固定角不动。 */
+    static void resizeAt(Context c,String op,String token,float scale,float ax,float ay,
+                         boolean anchorRight,boolean anchorBottom,long gesture){
+        Intent i=new Intent(COMMAND).setPackage("android").putExtra("protocol",PROTOCOL)
+            .putExtra("op",op).putExtra("token",token).putExtra("taskId",-1)
+            .putExtra("scale",scale).putExtra("anchorX",ax).putExtra("anchorY",ay)
+            .putExtra("anchorRight",anchorRight).putExtra("anchorBottom",anchorBottom)
+            .putExtra("directScale",true);
+        if(gesture!=0)i.putExtra("resizeGesture",gesture);
+        if(transmit(endpoint,i))return;
+        endpoint=null;
+        c.sendBroadcast(i,null,BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+    }
+    /** 切 mini 并锁定贴边侧：dockSide=0 贴左，1 贴右。 */
+    static void mini(Context c,String token,int dockSide){
+        Intent i=new Intent(COMMAND).setPackage("android").putExtra("protocol",PROTOCOL)
+            .putExtra("op","MINI").putExtra("token",token).putExtra("taskId",-1)
+            .putExtra("dockSide",dockSide);
+        if(transmit(endpoint,i))return;
+        endpoint=null;
+        c.sendBroadcast(i,null,BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+    }
     static void control(Context c,String op,String token,float value,float x,float y) { control(c,op,token,-1,value,x,y); }
     static void control(Context c,String op,String token,int taskId,float value,float x,float y) {
         control(c,op,token,taskId,value,x,y,0);

@@ -1,76 +1,64 @@
-# Source attribution
+# 第三方声明 / Third-party notices
 
-Feature-entry, menu, quick-function and suggestion icons: Google Material Symbols Rounded, filled 24px Android vectors, Apache-2.0.
-Source: https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/android
-Assets are stored as ic_game_*.xml, ic_qs_*.xml, ic_suggestion_*.xml and ic_barrage_notes.xml. The flashlight and airplane glyphs reuse the Android Open Source Project SystemUI vectors
-ic_flashlight_off and ic_statusbar_airplanemode (ic_qs_flashlight.xml, ic_qs_airplane.xml), Apache-2.0.
-Source: https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/SystemUI/res/drawable/
-Theme/state tint is applied by the native ImageView; the fixed white disc and black glyph styling are module UI code.
-The Bluetooth headset volume suggestion combines the `headphones`, `bluetooth`, and `arrow_downward` vectors from the same revision. Scaling, placement, and conditional display of the arrow are module adaptations.
-The Bluetooth panels use the unfilled 24px Material Symbols Rounded `earbud_left`, `earbud_right`, `earbud_case`, and `earbuds_2` from the same pinned revision under Apache-2.0. The Android vectors preserve the upstream paths. The separate ic_bluetooth_headphones.xml preserves the headphones SVG path supplied by the user.
+Amadeus 是 [AIXINJUELUOAI/NativeComplements](https://github.com/AIXINJUELUOAI/NativeComplements) 的 fork，遵循 Apache-2.0 协议。本文件在保留上游声明的基础上，补充 Amadeus 的修改说明。
 
-Geometry.java adapts the mini-window scale constants, 9:16 canvas ratio and opposite-orientation scale factor from WindowResizingAlgorithm.java, Copyright (C) 2023-2024 The Nameless-AOSP Project, SPDX-License-Identifier: Apache-2.0.
+---
 
-Source: https://github.com/SunOS-Project/android_sun-sdk/blob/1f4bd2d7494dc2c317d86d156dcb3fc234a88aae/services/src/com/android/server/wm/WindowResizingAlgorithm.java
+## Amadeus 的修改
 
-Changes: replaced Android geometry dependencies with a pure Java calculation; portrait centered / landscape left placement; safe-area and margin fit. This experimental adapter does not bundle decompiled Google/PixelOS classes or modified framework jars. libxposed API 101.0.1 is compile-only.
+相对于上游 NativeComplements，Amadeus 做出了以下修改（2026-12）：
 
-Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- **管理界面重做**：主页、设置、识屏、小窗、关于等页面改为 Material 3 Expressive 风格的 Compose 界面；精简导航为「主页 / 设置」两项。
+- **加入长按识屏模块**：长按识别图片与文字，支持系统原生与模块内置两种方案、灵敏度与时长调节、建议按钮、排除应用等。识屏相关代码来自作者早前的独立项目 FlymeImgPick（`com.pixelos.flymeimgpick`），作者将其并入本项目，同样以 Apache-2.0 提供。
+- **小窗交互调整**：类澎湃小窗——小白条上划进入小窗、触发限制、诊断与恢复等入口调整；小窗二级菜单精简。项目定位为类澎湃小窗，采用 AOSP 标准 freeform 接口实现，非任何厂商私有类。
+- **标识与图标**：应用名改为 Amadeus，版本改为 1.0，图标更换（图标版权见下方「图标素材」一节）。
+- **构建 flavor**：使用 `window` flavor 产出。
 
-Demo6: GestureMath.java also adapts SunOS WindowResizingAlgorithm / WindowPositioner scale thresholds and state semantics under Apache-2.0. New code separates pure threshold checks from task/overlay handling.
+除上述修改外，主体代码沿用上游实现，未打包任何反编译的 framework 类或修改后的 framework jar。
 
-Demo6.2: MotionStyle / WindowControls use the 114dp / 4.8dp / 16dp bar geometry from frameworks/res/values/dimens.xml and MiniWindowEdgeBarHelper.java in the same SunOS revision. WindowEngine adapts the 320ms mode-change duration and PathInterpolator(0.2,0,0,1) from WindowManager/src/com/android/wm/shell/popupview/PopUpViewTransitionAnimationSpec.java. Copyright (C) 2023-2024 The Nameless-AOSP Project, Apache-2.0. The Binder transport, local handle prediction and normalized visual-radius formula are new adapter code. SunOS custom window modes and screenshot-based Shell transitions are not bundled.
+---
 
-Demo6.4: normal/mini morphs use the 320ms mode-change curve cited above; settling retains 336ms / AccelerateDecelerateInterpolator from services/src/com/android/server/wm/PopUpAnimationController.java. The previous demo mistakenly applied the pinned-window 200ms / OvershootInterpolator(1.8) size-toggle parameters to normal/mini mode changes; this is corrected here. GestureMath adds the actual minimum scale .28 and orientation-dependent maximum from WindowPositioner.resizeDrag. The task-relative decoration layer, temporary recents filtering, raw-finger distance adapter, upper-right destination, and direct surface transaction submission are adapter code. SunOS spring-based docking and Shell snapshot crossfades are not reproduced by these parameter changes.
+## 上游声明（摘录，完整版见上游仓库 NOTICE.md）
 
-Demo7: BackSwipe uses the 0.5 portrait / 0.28 landscape defaults from frameworks/src/com/android/internal/policy/GestureLongSwipeUtils.java in the pinned SunOS SDK revision (Nameless-AOSP, Apache-2.0). Display-width multiplication and cancellation before invoking the custom action are also confirmed in android_frameworks_base_old commit f9314eb17e9db7d37350e153d2b0993b7501f31b, EdgeBackGestureHandler.java and BackPanelController.kt. BackBridge adds a device-specific adapter around the existing SystemUI BackPanelController; it cancels native back on admitted long-swipe release, then waits for Shell-owned back-navigation state to clear on its executor before submitting the task. The 12dp withdrawal hysteresis, feedback transport, exact-task recents/stub filtering, layout-deferred close order and combined resize-release command are new adapter code. The animation clock prefers Choreographer.getSfInstance, as used by SunOS PopUpAnimationController; this does not reproduce SunOS's full transition framework.
+### 项目来源
+- NativeComplements：`https://github.com/AIXINJUELUOAI/NativeComplements`，Apache License 2.0。
 
-Demo7.1: adds a larger touch-only handle region with exact-region launcher guarding; adjusts landscape default scales and stable/cutout inset fitting; adds configurable single/double-tap outside dismissal, an in-place opacity fade with per-task no-animation restoration, and task-to-back interception for the owned window. Screenshot lifecycle signals yield accessibility touch overlays to system tools and preserve an already immersive background's system-bar request. The app-list card registers a standard OnBackInvokedCallback. Mini content input is excluded through the owned window's canReceiveTouchInput result, without persistently changing application window flags. These are adapter changes, not a direct port of SunOS screenshot or exit animation code.
+### 小窗几何与手势参数
+部分小窗（freeform）尺寸常量与手势阈值的**设计思路**参考以下开源项目；本项目代码为独立重写，未打包其反编译类或修改后的 framework jar。
 
-Demo8: fixes the app-launch retry state after switching windows, separates native background-transition completion from fullscreen configuration restoration, applies no-animation flags after the owned task is actually collected, and resets native crop bookkeeping on restore. A task-identity history persists recents hiding across close/switch until the task is genuinely drawn fullscreen; launcher filtering receives that history directly from system_server. Landscape placement fits the stable safe area. These are original adapter changes based on read-only inspection of the target Android 17 framework, without bundling target decompiled code.
+- SunOS-Project/android_sun-sdk（The Nameless-AOSP Project），Apache-2.0
+  `https://github.com/SunOS-Project/android_sun-sdk`
+  参考内容：mini 窗缩放比例、9:16 画布比例、横屏反向缩放系数、320ms 模式切换时长、拖拽把手几何（114dp / 4.8dp / 16dp）、上划手势阈值、SurfaceControl 变换与圆角提交方式。
+- android_frameworks_base（AOSP），Apache-2.0
+  参考内容：系统级 freeform、任务与输入焦点、后台转场等只读接口行为。
 
-Demo8.1: landscape content and mini/handle touch geometry reserve only the display cutout. Adds a shared centered 94%-to-100% visibility path, sampled in reverse for exit, with content and the native handle submitted together. After custom exit completes, the owned task's dedicated native move-to-back transition is marked TRANSIT_FLAG_INVISIBLE before requesting Shell playback; unrelated/shared transitions retain native behavior. These are original adapter changes, not a direct port of SunOS entry/exit animations.
+### 图标素材
+- Google Material Symbols Rounded（filled 24px Android vectors），Apache-2.0
+  `https://github.com/google/material-design-icons`
+- AOSP SystemUI 图标向量（ic_flashlight_off、ic_statusbar_airplanemode 等），Apache-2.0
+  `https://android.googlesource.com/platform/frameworks/base`
 
-Demo8.2: adds a preference to hide the side long-swipe hint overlay while retaining threshold haptics and gesture admission; raises the corner hotspot minimum/default to 36dp with a 72dp upper bound. These are frontend settings changes; the Demo8.1 window/transition implementation and protocol14 remain in use.
+### 其他引用
+- Iconify（GPL-3.0）：仅参考其公开的滑块取值范围，未包含任何 Iconify 代码、资源或素材。
+- HyperNavBar Rules（MIT，Copyright (c) 2025 Ianzb）：早期版本曾使用其规则模板，当前版本已移除，不再分发相关数据与转换器。
+- libxposed API 101.0.1：仅编译期依赖（compile-only）。
 
-Demo8.2 additionally makes fan selection distance configurable (50%-100% of the drawn icon arc, default90%), independent of the menu-opening gesture distance. Drawing and selection share the animated/fitted radius.
+上游完整的逐版本声明、PR 致谢与来源链接，见：
+`https://github.com/AIXINJUELUOAI/NativeComplements/blob/main/NOTICE.md`
 
-NativeComplements 0.1.0-preview1: migrates the management home and settings to Compose Material 3 Expressive in a single Gradle app module. The 26 Java runtime/diagnostic classes retain their exact Demo8.2 source bytes and package names. New app-process UI adapters preserve existing preference keys, signature permission, protocol 14 and accessibility component identity. This management UI migration does not port additional SunOS framework behavior.
+---
 
-NativeComplements 0.2.0-preview1: replaces the accessibility host with a SystemUI window-context host and a UID-checked settings bridge. Generic raw-coordinate conversion follows the (raw - displayOffset) / displayScale semantics of SunOS MotionEventExt.java and ViewRootImplExt.java; per-task orientation follows WindowContainerExt.setOrientation, and the app-facing non-split distinction follows SunOS WindowConfiguration.inMultiWindowMode. These references belong to the same Nameless-AOSP / SunOS revision above, Apache-2.0. New LSPosed adapters, read-only per-task Binder queries, host lifecycle, icon normalization and task recovery changes are original module code. This does not import SunOS custom WM modes or claim identical full ROM behavior.
+## 图标素材说明（请 maintainer 确认后发布）
 
-0.2.0-preview2: local icon rasterization, detached-session recovery, system-server viewport configuration; no application-process hooks.
+当前应用图标来自「暴走P图」（包名 `a.baozouuptu`）提供的动漫角色头像。**该图片可能存在第三方版权/商标权**。
 
-0.2.0-preview3: adopts SunOS WindowState.canAffectSystemUiFlags popup exclusion from android_frameworks_base_old f9314eb17e9db7d37350e153d2b0993b7501f31b (Nameless-AOSP, Apache-2.0). Process transaction copies and logical display rotation/max bounds are original LSPosed adapters, not a full SunOS ROM port. SunOS floating-window inset filtering is preserved; no fabricated status-bar padding.
+在公开发布前，建议二选一：
+1. 换成自己原创或明确可商用授权的图标；或
+2. 取得该图片权利人的授权，并在本项目 README/NOTICE 中注明。
 
+代码部分的 Apache-2.0 合规与此图标的版权是两件独立的事：代码可合规开源，但图标若未获授权仍可能单独引发纠纷。
 
-0.2.0-preview5: restores Demo8.2 native freeform reporting while retaining logical rotation/max bounds and bar-appearance exclusion. Serial source-task handoff follows the source-based launch inheritance principle in SunOS PopUpWindowController.computeBeforeExecuteRequest (SDK revision above); restoration before acquiring the next task is original adapter code, not a port of SunOS multi-task popup lifecycle. TaskDecoration retains MiniWindowEdgeBarHelper fixed #FFF0F2F2 and adds an original dark outline; no automatic background sampling is claimed. No target framework or application decompilation is bundled.
+---
 
-preview5: native root-launcher layout refresh; current-request caller-identity task handoff; fixed light handle without outline. These are module adaptations, not a complete SunOS framework port.
-
-0.2.0-preview6: adds an original temporary task-surface visibility guard with per-handoff cancellation and timeout, and bounded system-side launch/relaunch diagnostics. Existing source/caller inheritance follows the previously cited SunOS principle; this is not the SunOS popup mode or a full transition implementation. Fixed light handle is retained without the old outline.
-
-0.2.0-preview7: original freeform adaptations for explicit expansion focus, visible mini lifecycle eligibility and final transition flags/start-finish surface masking with late-commit recovery. Reviewed SunOS PopUpWindowController focus routing and target Android 17 framework behavior; no SunOS popup-mode transplant or app-process hooks.
-
-Preview20: mini menu vector icons, circle/menu shapes, colors, 42dp buttons and 20dp spacing reuse frameworks/res from SunOS android_sun-sdk commit 1f4bd2d7494dc2c317d86d156dcb3fc234a88aae (The Nameless-AOSP Project, Apache-2.0); resource names are prefixed nc_ and loaded from the module APK. The paired mini lifecycle predicates adapt ActivityRecord.isFocusableOrPopUpView usage in shouldBeResumed and shouldPauseActivity from android_frameworks_base_old commit f9314eb17e9db7d37350e153d2b0993b7501f31b; native task/input focus remains unchanged.
-
-0.7.8: fixed #FFF0F2F2 handle and .4 normal-window background dim amount follow MiniWindowEdgeBarHelper.java and DimmerWindow.java from SunOS android_sun-sdk commit 1f4bd2d7494dc2c317d86d156dcb3fc234a88aae (The Nameless-AOSP Project, Apache-2.0). The below-task SurfaceControl color-layer adapter, shared WM-lock frame guard, and removal of sampled handle contrast are module changes, not a transplant of TYPE_MINI_WINDOW_DIMMER.
-
-0.9.12: the status-bar vertical offset and the suggestion-row rotation replacement are original module adapters written against read-only inspection of the target Android 17 SystemUI; no framework code is bundled. The rotation glyph is Material Symbols Rounded `screen_rotation` from the same Apache-2.0 snapshot cited above, stored as `ic_suggestion_rotate.xml`. Iconify (GPL-3.0) was consulted only to compare published slider ranges; no Iconify code, resources or assets are included.
-
-## Independent application volume
-
-Independent app volume: unknown-usage media compatibility follows the issue and narrow fix in [PR #16](https://github.com/AIXINJUELUOAI/NativeComplements/pull/16) by leyodr9000, commit `9466997dab41b232b582df30bce78b6b4b5418a6`. This module checks the actual media-volume mapping for unknown usage and implements AAudio gain composition with its existing window/call multiplier owner. HyperOS audio archives were inspected to understand player-volume lifecycle behavior; no decompiled vendor implementation or binaries are distributed.
-
-## Retired navigation bar templates
-
-Earlier versions used HyperOS OS4.0.0.19 rule-table data (dataVersion 260904) and HyperNavBar Rules community data (dataVersion 261031). HyperNavBar Rules is MIT, Copyright (c) 2025 Ianzb; source: https://github.com/HyperNavBar/HyperNavBarRules . Those templates, their converter/evaluator and bundled template assets have been removed from the current product. The current immersive-navigation switch uses native SystemUI / supported Taskbar Insets and background-drawing adapters, not that template data. This historical attribution does not claim that the current APK bundles a template license file; applicable notices for earlier versions remain with those versions.
-
-0.12.2-sms-test1: SMS blocking reuses the blocked-number path that ships with the platform telephony stack (frameworks/opt/telephony): InboundSmsHandler.processMessagePart deletes the raw row permanently and skips the SMS_DELIVER broadcast when BlockChecker reports a non-zero status, so this module supplies a decision only and never writes the Telephony provider or ships decompiled platform code. AOSP is licensed under Apache-2.0. The per-SIM rules, storage, UID-checked provider, Compose screen and tests are new adapter code in this repository and follow the structure of the existing features/callblocking feature. Implementation was produced by WorkBuddy (coding agent) under the maintainer's instruction; see the commit message for the full change list.
-
-SMS record-body viewing adapts [PR #6](https://github.com/AIXINJUELUOAI/NativeComplements/pull/6) by lijiansen7, source commit `dce11450e9b9e0850ec89ee9a051a2aa32b61039`. Changes preserve the current native-deletion confirmation and multipart decision boundaries, bound assembled excerpts before storage, avoid splitting surrogate pairs and mark truncated text in selectable details.
-
-Earbud compatibility is independently implemented from published protocol facts and model IDs.
-OPPO wire format and retail model IDs: https://github.com/spizganed/QuickBuds/tree/3f8e25c1fc953fd3683fa88a00d6a5ba7d28bf08
-vivo command versions and model reports: https://github.com/Zhaoyi-ya/TWS-Pods-PC/blob/3350f424c1ab69c4bc6cff92dd7b603fb0025db2/vivo/PROTOCOL.md
-vivo frame and noise-control payload formats: https://github.com/champlus/vivo-tws-mac/blob/efc70d2eaedce2fc1aeb48122cf7f6157d22051c/docs/PROTOCOL.md
+Apache License 2.0：`https://www.apache.org/licenses/LICENSE-2.0`
+本项目 LICENSE 文件与上游保持一致。

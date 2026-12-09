@@ -6,7 +6,8 @@ import java.io.File;
 /** Product-owned names only; this does not select or arbitrate an active backend. */
 public final class ModuleIdentity {
     public static final String FULL_PACKAGE="dev.nativecomplements.module";
-    public static final String WINDOW_PACKAGE="dev.nativecomplements.window";
+    // Amadeus 集成版：沿用独立小窗身份语义（standalone=true），但用全新包名。
+    public static final String WINDOW_PACKAGE="com.amadeus.module";
     public static final ModuleIdentity CURRENT=forPackage(BuildConfig.APPLICATION_ID);
     private final String packageName;
     private final boolean window;
@@ -15,6 +16,8 @@ public final class ModuleIdentity {
     public static ModuleIdentity forPackage(String packageName){
         if(FULL_PACKAGE.equals(packageName))return new ModuleIdentity(packageName,false);
         if(WINDOW_PACKAGE.equals(packageName))return new ModuleIdentity(packageName,true);
+        // 兼容官方原独立小窗包名（便于对照验证）
+        if("dev.nativecomplements.window".equals(packageName))return new ModuleIdentity(packageName,true);
         throw new IllegalArgumentException("Unsupported module identity: "+packageName);
     }
     public String packageName(){return packageName;}

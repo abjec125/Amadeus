@@ -11,14 +11,24 @@ android {
         applicationId = "dev.nativecomplements.module"
         minSdk = 34
         targetSdk = 37
-        versionCode = 394
-        versionName = "0.13.25"
+        versionCode = 395
+        versionName = "1.0"
     }
     flavorDimensions += "product"
     productFlavors {
         create("full") {
             dimension = "product"
             proguardFile("proguard-rules.pro")
+        }
+        // 恢复官方独立小窗产品（历史上存在，后因产品整合移除）。
+        // 用于 Amadeus 小窗方案验证：纯小窗、无识屏/游戏/通知拦截。
+        create("window") {
+            dimension = "product"
+            // Amadeus 集成版：全新包名，小窗用补全计划原装逻辑 + 长按识屏
+            applicationId = "com.amadeus.module"
+            proguardFile("proguard-window.pro")
+            resValue("string", "app_name", "Amadeus")
+            resValue("string", "description", "澎湃小窗 · 长按识屏")
         }
     }
     signingConfigs {

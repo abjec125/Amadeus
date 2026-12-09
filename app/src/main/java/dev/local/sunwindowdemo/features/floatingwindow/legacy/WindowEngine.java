@@ -473,6 +473,7 @@ final class WindowEngine {
         boolean miniLarge,edgeHidden,passiveHidden,geometryDirty,refreshingGeometry,resizing;
         final ResizeNavigation resizeNavigation=new ResizeNavigation();
         int edgeSide;
+        Integer dockSide; // 角落缩放贴边侧锁定：0=贴左，1=贴右；null=未锁定(用默认)
         float placementMargin;
         Rect safeBounds,miniBounds;
         Geometry.Placement miniPlacement;
@@ -574,7 +575,8 @@ final class WindowEngine {
                             landscapeShareWindow=i.getBooleanExtra("landscapeShareWindow",false);
                             autoMinimizeOnOpen=i.getBooleanExtra("autoMinimizeOnOpen",true);
                             updateEndOnClose(i.getBooleanExtra("endOnClose",false));keepEdgeAwake=i.getBooleanExtra("keepEdgeAwake",false);
-                            windowDim=Rules.clamp(i.getIntExtra("windowDim",Config.DEFAULT_WINDOW_DIM),0,100);
+                            // 澎湃逻辑：不压暗背景（normal 窗浮在可操作的底层应用之上）。
+                            windowDim=0;
                             requestContinuationUpdate();
                             uiTouch=i.getStringExtra("lastTouch");
                             if(extras.getBinder("frameChannel")!=null)frameSink=extras.getBinder("frameChannel");
@@ -1967,6 +1969,9 @@ final class WindowEngine {
         s.animationRev++;s.transitioning=false;s.radiusFactor=1;
         if("CLOSE".equals(op))s.miniDragBase=null;
         if("DOCK".equals(op))endMiniDrag(s,false);
+        // 角落缩小切 mini：锁定贴边侧(0=左,1=右)，state() 会按锁定侧决定 mini 落点与展开锚点，
+        // 不受之前 miniPlacement 残留位置影响。
+        if("MINI".equals(op)&&i.hasExtra("dockSide"))s.dockSide=i.getIntExtra("dockSide",1);
         String form=WindowControl.form(op);if(form!=null){changeForm(s,form);return;}
         Geometry.Placement p=s.placement;
         if(p==null)return;
@@ -1975,6 +1980,13 @@ final class WindowEngine {
                 s.barAlpha=1;
                 float requested=resizePlacement(s,i);
                 if("END_RESIZE".equals(op)){
+                    boolean direct=i.getBooleanExtra("directScale",false);
+                    if(direct){
+                        // 角落缩放：贴边与否已由控制层用"是否缩到最小"决定（发 MINI 或 END_RESIZE）。
+                        // 这里到达说明是保持缩小后的 normal 窗 —— 不恢复标准尺寸，不提前贴边。
+                        // resizePlacement 已把结果写回 placement 和 normalPlacement。
+                        renderFrame(s);frameReport(op);return;
+                    }
                     String target=GestureMath.release(requested,s.defaultScale,s.landscape,s.displayW>s.displayH);
                     changeForm(s,target);
                     return;
@@ -1983,25 +1995,38 @@ final class WindowEngine {
                 String target=GestureMath.release(p.scale(),s.defaultScale,s.landscape,s.displayW>s.displayH);
                 changeForm(s,target);return;
             } else if("MOVE".equals(op)||"DOCK".equals(op)) {
-                if(!"mini".equals(s.frame)||s.edgeHidden)return;
+                // 澎湃逻辑：normal 大方窗也可通过顶部把手拖动到任意位置；mini 保持贴边/关闭。
+                boolean normalForm="normal".equals(s.frame);
+                if(normalForm){ if("DOCK".equals(op)||s.transitioning)return; }
+                else if(!"mini".equals(s.frame)||s.edgeHidden)return;
                 float x=i.getFloatExtra("x",p.x()),y=i.getFloatExtra("y",p.y());
                 if(!Float.isFinite(x)||!Float.isFinite(y))throw new IllegalArgumentException("position");
-                Rect safe=s.miniBounds==null?safeArea(a.call(s.task,"getDisplayContent"),false):new Rect(s.miniBounds);
+                Rect safe=(normalForm?s.safeBounds:(s.miniBounds==null?safeArea(a.call(s.task,"getDisplayContent"),false):new Rect(s.miniBounds)));
                 float margin=s.placementMargin;
-                WindowControl.Dock moved=WindowControl.move(p,x,y,controlSafe(safe,margin),"DOCK".equals(op),s.displayW);
+                WindowControl.Dock moved=WindowControl.move(p,x,y,controlSafe(safe,margin),normalForm?false:"DOCK".equals(op),s.displayW);
                 if(moved.hiddenSide()!=0){hideMini(s,p,moved.hiddenSide(),y,safe,margin);return;}
                 Geometry.Placement destination=moved.placement();
-                if("DOCK".equals(op)){s.miniPlacement=destination;animate(s,p,destination,false,0,0);return;}
+                if("DOCK".equals(op)&&!normalForm){s.miniPlacement=destination;animate(s,p,destination,false,0,0);return;}
                 s.placement=destination;
+                // 澎湃逻辑：normal 大窗拖动后必须把新位置写回常态锚点，否则
+                // AndroidWindowPresentation.live() 每帧用 normalForIme()(基于
+                // s.normalPlacement) 重算 placement，会把拖动结果立刻覆盖回原位。
+                if(normalForm)s.normalPlacement=destination;
             }
             renderFrame(s);
         }
         if("RESIZE".equals(op)||"MOVE".equals(op))frameReport(op);else report(op);
     }
     private float resizePlacement(Session s,Intent request){
-        WindowControl.Resize resize=WindowControl.resize(s.placement,request.getFloatExtra("scale",s.placement.scale()),
-            s.defaultScale,s.landscape,s.displayW>s.displayH,s.resizeNavigation.before());
+        float ax=request.getFloatExtra("anchorX",Float.NaN),ay=request.getFloatExtra("anchorY",Float.NaN);
+        boolean anchorRight=request.getBooleanExtra("anchorRight",false),anchorBottom=request.getBooleanExtra("anchorBottom",false);
+        boolean direct=request.getBooleanExtra("directScale",false);
+        WindowControl.Resize resize=WindowControl.resizeAt(s.placement,request.getFloatExtra("scale",s.placement.scale()),
+            s.defaultScale,s.landscape,s.displayW>s.displayH,s.resizeNavigation.before(),ax,ay,anchorRight,anchorBottom,direct);
         s.placement=resize.placement();
+        // 角落缩放保留缩小后的 normal 窗：同步常态锚点，否则 live() 每帧用
+        // normalForIme()(基于 s.normalPlacement) 把窗口恢复回原尺寸。
+        if(direct)s.normalPlacement=resize.placement();
         return resize.requestedScale();
     }
     private void trackResize(Session s,long resizeGesture){
@@ -2153,6 +2178,10 @@ final class WindowEngine {
         revokeAudioContinuation();
         if(!visible(s)||s.restoring||s.closing)return;
         log.accept("CLOSE_REQUEST source=control-or-switch task="+s.taskId);
+        StringBuilder closeStack=new StringBuilder("CLOSE_STACK ");
+        for(StackTraceElement fr:new Throwable().getStackTrace())
+            if(fr.getClassName().contains("sunwindowdemo"))closeStack.append(fr.getMethodName()).append("<-");
+        log.accept(closeStack.toString());
         rememberOrientation(s);
         s.endOnClose=endOnClose;
         s.closing=true;s.fullTransition=true;s.entering=false;
@@ -2246,10 +2275,31 @@ final class WindowEngine {
         float contactOffset=s.contactsHandleOffset;
         boolean expanding=startBar==0&&"normal".equals(target);
         if(expanding)prepareContactEntry(s);
+        // 澎湃逻辑：mini 点开切 normal 时，以贴边侧的上角为定点展开成最大 normal 窗。
+        // 贴左→固定 mini 左上角，normal 在其右侧展开；贴右→固定 mini 右上角，normal 在其左侧展开。
+        if("normal".equals(target)&&startBar==0&&start!=null){
+            Geometry.Placement std=s.normalPlacement;
+            if(std!=null){
+                float mw=std.width()*s.defaultScale,mh=std.height()*s.defaultScale;
+                float miniRight=start.x()+start.width()*start.scale();
+                // 用锁定的贴边侧决定展开定点：贴左→固定 mini 左上角；贴右→固定 mini 右上角。
+                boolean dockLeft=s.dockSide!=null?s.dockSide==0
+                    :start.x()+start.width()*start.scale()/2<(s.displayW/2f);
+                float nx=dockLeft?start.x():miniRight-mw;
+                float ny=start.y();
+                s.normalPlacement=new Geometry.Placement(std.width(),std.height(),s.defaultScale,nx,ny);
+            }
+        }
         Geometry.Placement end=normalForIme(s);
         if("mini".equals(target)) {
             s.contactsHandleOffset=contactOffset;
             end=WindowControl.miniTarget(start,s.miniPlacement,s.defaultScale,controlSafe(safe,margin),s.miniLarge);
+            // 锁定贴边侧：不受 miniTarget/resizeMini 基于中心的判定影响。
+            if(s.dockSide!=null){
+                float left=safe.left+margin,right=safe.right-margin-end.width()*end.scale();
+                end=new Geometry.Placement(end.width(),end.height(),end.scale(),
+                    s.dockSide==0?left:right,end.y());
+            }
             s.miniPlacement=end;
         }
         // Change focus after the surface morph; avoid starting a competing native transition first.
@@ -2670,7 +2720,15 @@ final class WindowEngine {
             if (s.refreshingGeometry||s.closing||s.fullTransition||a.presentationLeashed(s.task)) return;
             s.refreshingGeometry=true;
             try{
-            if (a.integer(s.task, "getWindowingMode") != 5) throw new IllegalStateException("任务已退出 freeform");
+            // 从桌面点图标启动 mini 任务时，系统会先把 task 的 windowingMode 从
+            // freeform(5) 切成 fullscreen(1)。这是 launcherTaskStarted 主动发起的
+            // 全屏恢复，属于预期路径：跳过 freeform 几何刷新，不要抛异常中断恢复，
+            // 否则 task 会被踢出管理变成"飞走、应用没打开"。
+            int winMode=a.integer(s.task, "getWindowingMode");
+            if(winMode!=5){
+                if(s.nativeForegroundRestore||winMode==1)return;
+                throw new IllegalStateException("任务已退出 freeform");
+            }
             ComponentName real=(ComponentName)a.field(s.task,"realActivity");Intent base=(Intent)a.call(s.task,"getBaseIntent");
             if(real!=null&&s.pkg.equals(real.getPackageName())&&base!=null&&(!s.component.equals(real.flattenToString())||!java.util.Objects.equals(s.baseId,base.getIdentifier()))){
                 s.component=real.flattenToString();s.baseId=base.getIdentifier();save(s);
@@ -4570,7 +4628,7 @@ final class WindowEngine {
             .putExtra("width",p.width()*p.scale()).putExtra("height",p.height()*p.scale())
             .putExtra("scale",p.scale()).putExtra("normalScale",s.defaultScale).putExtra("appLandscape",s.landscape).putExtra("logicalW",p.width()).putExtra("logicalH",p.height())
             .putExtra("transitioning",s.transitioning||s.rotation.active()||s.cover!=null).putExtra("fullTransition",s.fullTransition)
-            .putExtra("transitionHandle",s.transitionHandle).putExtra("presented",s.presented&&!s.rotation.active()).putExtra("inputPending",entryInputPending(s)).putExtra("nativeHandle",true)
+            .putExtra("transitionHandle",s.transitionHandle).putExtra("presented",s.presented&&!s.rotation.active()).putExtra("inputPending",entryInputPending(s)).putExtra("nativeHandle",false)
             .putExtra("nativeSwipe",s.resizeNavigation.navigating())
             .putExtra("barAlpha",s.barAlpha).putExtra("barColor",s.decoration==null?0xfff0f2f2:s.decoration.color()).putExtra("miniLarge",s.miniLarge)
             .putExtra("edgeHidden",s.edgeHidden).putExtra("edgeSide",s.edgeSide)

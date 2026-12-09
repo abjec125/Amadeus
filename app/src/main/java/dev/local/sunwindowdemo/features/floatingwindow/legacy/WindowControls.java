@@ -2,6 +2,7 @@ package dev.local.sunwindowdemo;
 
 import android.content.*;
 import android.graphics.*;
+import android.os.SystemClock;
 
 import android.view.*;
 import android.widget.LinearLayout;
@@ -32,6 +33,7 @@ final class WindowControls {
     private int barColor=0xfff0f2f2;
     private int logicalW,logicalH;
     private boolean landscape,dragging,handleLeft;
+    private boolean normalDrag; // normal 大窗顶部把手/角落缩放拖动中：控制层需跟手实时重排
     private long sequence=-1;
     private long resizeGesture;
     private boolean motionPosted,transitioning,fullTransition,nativeHandle,inputPending,nativeSwipe;
@@ -80,8 +82,11 @@ final class WindowControls {
             return result;
         }
     }
-    WindowControls(Context context){
+    private final boolean companion; // pinned 迷你窗控制层：不画白条，避免出现第二条
+    WindowControls(Context context){this(context,false);}
+    WindowControls(Context context,boolean companion){
         host=context;
+        this.companion=companion;
         // SunOS uses APPLICATION_OVERLAY for pinned controls. A matching window
         // context keeps these touch regions below status/heads-up/shade windows.
         c=context.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null);
@@ -135,7 +140,7 @@ final class WindowControls {
         landscape=display.width()>display.height();
         if(rebuild)build();
         if(transitioning&&!inputPending||systemBlocked){for(View v:views)v.setVisibility(View.GONE);changed();}
-        else if(!dragging||edgeGesture==2)layout();
+        else if(!dragging||normalDrag||edgeGesture==2)layout();
     }
     private void build(){
         if(!separateWindows)buildControlsRoot();
@@ -143,8 +148,10 @@ final class WindowControls {
             final String boundToken=token;
             View mini=new ClearView(){
                 final Paint edgePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+                final Paint handlePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
                 @Override protected void onDraw(Canvas cv){
                     super.onDraw(cv);
+                    // mini 侧窗本来就能拖动，不需要三点把手（三点只属于 normal 大窗顶部）。
                     if(edgeHidden&&edgeGesture!=1){
                         edgePaint.setColor(WindowPresentation.handleColor((getResources().getConfiguration().uiMode
                             &android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES));
@@ -264,13 +271,17 @@ final class WindowControls {
                                 .contains((int)event.getRawX(),(int)event.getRawY());
                         }
                         if(contactStream&&host instanceof SystemUiHost ui)ui.dispatchContactTouch(event);
-                        else closeTaps.onTouchEvent(event);
+                        // 澎湃逻辑：normal 大窗点空白处不再关闭小窗（关闭走白条上划/三点菜单）。
+                        // 空白区只吞掉触摸，防止穿透到下面的 App。
                         return true;
                     }
                 });add(outside);
             }
-            View bar=new ClearView(){final Paint p=new Paint(3);@Override protected void onDraw(Canvas cv){
-                super.onDraw(cv);p.setColor(barColor);p.setAlpha(Math.round(255*Math.max(0,Math.min(1,barAlpha))));
+            View bar=new ClearView(){final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas cv){
+                super.onDraw(cv);
+                // pinned 迷你窗不画白条（双保险：即使 visibility 没藏住也不画）。
+                if(companion)return;
+                p.setColor(barColor);p.setAlpha(Math.round(255*Math.max(0,Math.min(1,barAlpha))));
                 if(nativeHandle)return;
                 MotionStyle.Bar b=MotionStyle.bar(scale);float length=dp(b.length()),thickness=dp(b.thickness());
                 float gap=dp(b.margin());float radius=thickness/2;
@@ -282,6 +293,7 @@ final class WindowControls {
             bar.setContentDescription("小窗缩放白条：向内推缩小，向外拉全屏");
             bar.setOnTouchListener(new View.OnTouchListener(){
                 float start,startScale;int axis,pointer,direction;
+                boolean barMoved; // 必须真正经过 MOVE 才算手势，避免桌面点击被误判成上划退出
                 public boolean onTouch(View v,MotionEvent e){
                     int action=e.getActionMasked();
                     if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_UP&&e.getPointerId(e.getActionIndex())==pointer){
@@ -291,6 +303,7 @@ final class WindowControls {
                     if(nativeSwipe||fullTransition||transitioning&&!inputPending)return true;
                     if(action==MotionEvent.ACTION_DOWN){
                         resizeGesture=e.getDownTime();pointer=e.getPointerId(0);
+                        barMoved=false;
                         dragging=true;start=landscape?e.getRawX():e.getRawY();startScale=scale;
                         direction=landscape&&handleLeft?-1:1;
                         scaleZone=landscape?"normal":GestureMath.release(scale,normalScale,appLandscape,landscape);axis=landscape?logicalW:logicalH;
@@ -309,6 +322,15 @@ final class WindowControls {
                             endResize("full".equals(next)?"FULL":"mini".equals(next)?"MINI":"NORMAL",0);
                         }
                     }else if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP){
+                        // 澎湃逻辑：竖屏小白条上划（缩小方向）= 退出小窗模式，不再切 mini；
+                        // 下划（放大方向）仍可拉到全屏，中间幅度保持 normal。
+                        // 必须真正 MOVE 过（barMoved）才算手势：桌面点击落到白条上时只有 DOWN+UP，
+                        // 不该被误判成上划退出（否则点桌面图标会把小窗关掉）。
+                        boolean swipeUp=barMoved&&delta<-dp(48);
+                        if(action==MotionEvent.ACTION_UP&&swipeUp){
+                            v.setAlpha(1);endResize("CLOSE",0);return true;
+                        }
+                        if(action==MotionEvent.ACTION_MOVE&&Math.abs(delta)>ViewConfiguration.get(c).getScaledTouchSlop())barMoved=true;
                         float requested=GestureMath.clampScale(GestureMath.dragScale(startScale,delta,axis),normalScale,appLandscape,false);
                         if(action==MotionEvent.ACTION_MOVE)sendMoveScale(requested,GestureMath.portraitPreview(startScale,requested));
                         // Commit the final request without drawing an uncapped frame.
@@ -323,8 +345,129 @@ final class WindowControls {
                 return true;
             });
             add(contacts);
+
+            // 澎湃逻辑：normal 大窗顶部中央 "•••" 三点把手，按住拖动即可把整个窗口
+            // 移到屏幕任意位置（底部白条仍负责上划缩 mini / 下划全屏）。
+            final View topHandle=new ClearView(){
+                final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+                {
+                    p.setColor(Color.rgb(205,207,213));
+                    p.setAlpha(200);
+                }
+                @Override protected void onDraw(Canvas cv){
+                    super.onDraw(cv);
+                    if(nativeHandle||transitioning)return;
+                    float cx=getWidth()/2f,cy=getHeight()/2f;
+                    float dot=dp(2.6f),step=dp(8f);
+                    cv.drawCircle(cx-step,cy,dot,p);cv.drawCircle(cx,cy,dot,p);cv.drawCircle(cx+step,cy,dot,p);
+                }
+            };
+            topHandle.setContentDescription("小窗顶部把手：拖动移动小窗位置");
+            final float[] md=new float[2],mb=new float[2];
+            final boolean[] moving={false};
+            topHandle.setOnTouchListener((v,e)->{
+                if(!"normal".equals(frame)||transitioning||systemBlocked||inputPending||nativeHandle)return true;
+                int action=e.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){
+                    md[0]=e.getRawX();md[1]=e.getRawY();mb[0]=x;mb[1]=y;moving[0]=false;
+                    return true;
+                }
+                if(action==MotionEvent.ACTION_MOVE){
+                    float dx=e.getRawX()-md[0],dy=e.getRawY()-md[1];
+                    if(!moving[0]&&Math.hypot(dx,dy)>ViewConfiguration.get(c).getScaledTouchSlop()){
+                        moving[0]=true;dragging=true;normalDrag=true;
+                    }
+                    if(moving[0]){
+                        x=mb[0]+dx;y=mb[1]+dy;
+                        scheduleMotion("MOVE",0,x,y);
+                        // dragging=true 会让 update() 跳过 layout()，三点/白条卡在原地。
+                        // normalDrag 标志 + 主动 layout()，让控制层跟手实时重排。
+                        layout();
+                    }
+                    return true;
+                }
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                    if(moving[0]){
+                        send("MOVE",0,x,y);
+                        moving[0]=false;dragging=false;normalDrag=false;
+                        layout();
+                    }
+                    return true;
+                }
+                return true;
+            });
+            add(topHandle);
+
+            // 澎湃逻辑：normal 大窗左下角/右下角按住沿对角线滑动 = 放大/缩小窗口。
+            // 右下角向外(右/下)=放大、向内=缩小；左下角向外(左/下)=放大、向内=缩小。
+            add(cornerResize(false)); // index 8 = 左下角
+            add(cornerResize(true));  // index 9 = 右下角
         }
 
+    }
+    /** normal 大窗角落缩放把手：right=true 右下角，false 左下角。透明无绘制，仅触摸区。 */
+    private View cornerResize(final boolean right){
+        View v=new ClearView();
+        v.setContentDescription(right?"右下角：拖动放大，缩小到最小切 mini":"左下角：拖动放大，缩小到最小切 mini");
+        final float[] down={0,0},baseScale={1},baseX={0},baseY={0},baseW={0},baseH={0};
+        final boolean[] active={false};
+        v.setOnTouchListener((view,e)->{
+            if(!"normal".equals(frame)||transitioning||systemBlocked||inputPending||nativeHandle)return true;
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                down[0]=e.getRawX();down[1]=e.getRawY();
+                baseScale[0]=scale;baseX[0]=x;baseY[0]=y;baseW[0]=w;baseH[0]=h;
+                active[0]=true;
+                return true;
+            }
+            if(action==MotionEvent.ACTION_MOVE&&active[0]){
+                // 沿对角线：右下角(dx>0,dy>0)=放大，向内=缩小；左下角(dx<0,dy>0)=放大。
+                float dx=e.getRawX()-down[0],dy=e.getRawY()-down[1];
+                float outward=(right?dx:-dx)+dy;
+                float requested=GestureMath.clampScale(
+                    GestureMath.dragScale(baseScale[0],0.75f*outward,logicalH),
+                    normalScale,appLandscape,false);
+                // 对角锚点：按住左下角→固定右上角(baseX+baseW, baseY)；按住右下角→固定左上角(baseX, baseY)。
+                // 两角的对角都在窗口上边缘，所以固定角恒在上边(anchorBottom=false)。
+                float ax=right?baseX[0]:baseX[0]+baseW[0];
+                float ay=baseY[0];
+                boolean anchorRight=!right; // 左下角缩放→固定右上角(右侧)；右下角缩放→固定左上角(左侧)
+                boolean anchorBottom=false;
+                // 本地预览按锚点重排，控制层跟手：新左上角 = 固定角 - 窗口在固定角方向的尺寸。
+                // 用 requested 直接缩放（连续平滑缩到最小），不做 portraitPreview 限制。
+                float preview=requested;
+                w=logicalW*preview;h=logicalH*preview;
+                x=anchorRight?ax-w:ax;y=anchorBottom?ay-h:ay;
+                dragging=true;normalDrag=true;
+                if(token!=null)Wire.resizeAt(c,"RESIZE",token,requested,ax,ay,anchorRight,anchorBottom,0);
+                layout();
+                return true;
+            }
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                if(active[0]){
+                    float dx=e.getRawX()-down[0],dy=e.getRawY()-down[1];
+                    float outward=(right?dx:-dx)+dy;
+                    float requested=GestureMath.clampScale(
+                        GestureMath.dragScale(baseScale[0],0.75f*outward,logicalH),
+                        normalScale,appLandscape,false);
+                    float ax=right?baseX[0]:baseX[0]+baseW[0];
+                    float ay=baseY[0];
+                    boolean anchorRight=!right;
+                    // 只有真正缩到最小(clamp 下限附近)才切 mini 贴边；轻微缩小保持 normal。
+                    float minScale=GestureMath.clampScale(0f,normalScale,appLandscape,false);
+                    boolean atMinimum=requested<=minScale+0.03f;
+                    if(atMinimum&&action==MotionEvent.ACTION_UP){
+                        // 贴边侧锁定：左下角→贴右(1)，右下角→贴左(0)。
+                        if(token!=null)Wire.mini(c,token,right?0:1);
+                    }else if(token!=null)Wire.resizeAt(c,"END_RESIZE",token,requested,ax,ay,anchorRight,false,0);
+                    active[0]=false;dragging=false;normalDrag=false;
+                    layout();
+                }
+                return true;
+            }
+            return true;
+        });
+        return v;
     }
     private void postMotion(){if(!motionPosted){motionPosted=true;frames.postFrameCallback(motionFrame);}}
     private void motionFrame(long time){
@@ -393,7 +536,15 @@ final class WindowControls {
         // The touch stream remains captured; the visible bar moves in the task transaction.
         barAlpha=1;scheduleMotion("RESIZE",requested,0,0);
     }
-    private void send(String op,float value,float x,float y){flushMotion();if(token!=null)Wire.control(c,op,token,taskId,value,x,y);}
+    private void send(String op,float value,float x,float y){
+        if("CLOSE".equals(op)){
+            StringBuilder sb=new StringBuilder("UI_CLOSE_STACK frame="+frame+" ");
+            for(StackTraceElement fr:new Throwable().getStackTrace())
+                if(fr.getClassName().contains("sunwindowdemo"))sb.append(fr.getMethodName()).append("<-");
+            android.util.Log.i("NativeComplements",sb.toString());
+        }
+        flushMotion();if(token!=null)Wire.control(c,op,token,taskId,value,x,y);
+    }
     Region contentOcclusion(){
         Region region=new Region();
         if(token==null||systemBlocked||!"normal".equals(frame)||views.isEmpty())return region;
@@ -485,10 +636,19 @@ final class WindowControls {
     void fillTouchRegion(Region region){
         region.setEmpty();
         if(systemBlocked||transitioning&&!inputPending)return;
-        for(View view:views)if(view.getVisibility()==View.VISIBLE)
-            region.op(view.getLeft(),view.getTop(),view.getRight(),view.getBottom(),Region.Op.UNION);
+        // 澎湃逻辑：normal 大窗时，窗口外的遮挡区(1-4)不纳入触摸区，
+        // 让触摸穿透到底层其它 App（view 保持 VISIBLE，避免 visibility 依赖链的副作用）。
+        // 只有白条/三点/角落把手(5,7,8,9)留在触摸区里响应手势。
+        for(int n=0;n<views.size();n++){
+            if("normal".equals(frame)&&n>=1&&n<=4)continue;
+            View view=views.get(n);
+            if(view.getVisibility()==View.VISIBLE)
+                region.op(view.getLeft(),view.getTop(),view.getRight(),view.getBottom(),Region.Op.UNION);
+        }
         if("mini".equals(frame)&&!miniTouchActive)region.op(normalOcclusion,Region.Op.DIFFERENCE);
+        if(regionLogGate++<20)android.util.Log.i("NativeComplements","TOUCHREGION frame="+frame+" inputPending="+inputPending+" bounds="+region.getBounds()+" cover="+(views.isEmpty()?"none":views.get(0).getVisibility()));
     }
+    private int regionLogGate;
     private void rect(int index,float x,float y,float w,float h){
         if(index>=views.size())return;
         WindowMetrics metrics=layoutMetrics==null?wm.getCurrentWindowMetrics():layoutMetrics;
@@ -531,6 +691,8 @@ final class WindowControls {
         layoutMetrics=wm.getCurrentWindowMetrics();
         Rect d=layoutMetrics.getBounds();
         if("mini".equals(frame)){
+            // 顶部拖动把手、角落缩放把手只属于 normal 大窗，mini 态必须隐藏。
+            if(views.size()>7)views.get(7).setVisibility(View.GONE);
             for(int n=1;n<views.size();n++)views.get(n).setVisibility(View.GONE);
             if(edgeHidden){
                 Insets insets=landscape?Insets.NONE:layoutMetrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
@@ -545,7 +707,13 @@ final class WindowControls {
         }
         // The cover is a SurfaceControl, not an input window. Reuse the compact
         // mini hit surface to stop entry touches reaching the underlying app.
-        if(inputPending){views.get(0).setSystemGestureExclusionRects(List.of());rect(0,x,y,w,h);}
+        // 关键：这个 cover 只用于 mini 侧窗入场。normal 大窗若显示它会盖住整个窗口、
+        // 吞掉触摸（onTouch 非 mini 态直接 return true），导致小窗内容点不动。
+        // mini 侧窗的 cover 必须常驻：它负责单击展开 normal、双击全屏、拖动贴边。
+        // 若只在 inputPending 时显示，稳定后触摸会穿透到 mini 里的内容，
+        // 导致点击变成分辨率切换/切应用、mini 被误判成拖动飞走。
+        // normal 大窗态则永不显示这个 cover（否则盖住整个窗口吞掉内容触摸）。
+        if("mini".equals(frame)){views.get(0).setSystemGestureExclusionRects(List.of());rect(0,x,y,w,h);views.get(0).invalidate();}
         else if(!views.isEmpty())views.get(0).setVisibility(View.GONE);
         String closeDescription=new Config(c).doubleClose()?"双击空白处关闭小窗":"单击空白处关闭小窗";
         for(int n=1;n<=4;n++)views.get(n).setContentDescription(closeDescription);
@@ -553,13 +721,34 @@ final class WindowControls {
         rect(3,x+w,y,Math.max(0,d.width()-x-w),h);rect(4,0,y+h,d.width(),Math.max(0,d.height()-y-h));
         views.get(5).setContentDescription(landscape?(handleLeft?"小窗白条：右滑迷你，左滑全屏":"小窗白条：左滑迷你，右滑全屏")
             :"小窗白条：上滑迷你，下滑全屏");
-        MotionStyle.Bar b=MotionStyle.bar(scale);
-        float length=dp(b.length()),thickness=dp(b.thickness()),margin=dp(b.margin());
-        float touchLength=Math.max(dp(120),length+dp(64)),touchDepth=dp(72);
-        if(landscape)rect(5,handleLeft?Math.min(x,x-handleOffset+dp(12))-touchDepth:Math.max(x+w,x+w+handleOffset-dp(12)),
-            y+h/2-touchLength/2,touchDepth,touchLength);
-        else rect(5,x+w/2-touchLength/2,y+h+handleOffset-dp(12),touchLength,touchDepth);
+        if(companion){
+            // pinned 迷你窗不画白条：避免和主窗白条一起出现变成"两条"。
+            views.get(5).setVisibility(View.GONE);
+        }else{
+            MotionStyle.Bar b=MotionStyle.bar(scale);
+            float length=dp(b.length()),thickness=dp(b.thickness()),margin=dp(b.margin());
+            float touchLength=Math.max(dp(120),length+dp(64)),touchDepth=dp(72);
+            if(landscape)rect(5,handleLeft?Math.min(x,x-handleOffset+dp(12))-touchDepth:Math.max(x+w,x+w+handleOffset-dp(12)),
+                y+h/2-touchLength/2,touchDepth,touchLength);
+            else rect(5,x+w/2-touchLength/2,y+h+handleOffset-dp(12),touchLength,touchDepth);
+        }
         layoutContactInput();
+        // index 7 = normal 大窗顶部拖动把手（压在窗口上沿中央）
+        if(views.size()>7){
+            float th=dp(34),tw=dp(120);
+            rect(7,x+w/2-tw/2,y-th/2,tw,th);
+            views.get(7).invalidate();
+        }
+        // index 8/9 = normal 大窗左下角/右下角缩放把手（贴窗口下沿两角）
+        if(views.size()>9){
+            if(inputPending){views.get(8).setVisibility(View.GONE);views.get(9).setVisibility(View.GONE);}
+            else{
+                float cs=dp(44);
+                rect(8,x,y+h-cs,cs,cs);
+                rect(9,x+w-cs,y+h-cs,cs,cs);
+                views.get(8).invalidate();views.get(9).invalidate();
+            }
+        }
         if(!nativeHandle&&views.size()>5)views.get(5).invalidate();
         changed();
     }

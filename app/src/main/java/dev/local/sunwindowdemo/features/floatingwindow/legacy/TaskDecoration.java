@@ -109,6 +109,10 @@ final class TaskDecoration {
     }
     private float handleOffset;
     private boolean handleLeft;
+    // Amadeus: overlay WindowControls already draws the bottom handle bar and owns
+    // its touch gestures. The native SurfaceControl bar here would draw a second
+    // overlapping bar, so keep it disabled. One switch to restore upstream behavior.
+    private static final boolean SHOW_NATIVE_HANDLE=false;
     void handlePosition(float value,boolean left){handleOffset=Float.isFinite(value)?value:0;handleLeft=left;}
     boolean update(Object task,Object parent,Geometry.Placement p,float density,boolean landscape,float alpha,boolean structural) throws Exception {
         return update(task,parent,p,density,landscape,alpha,alpha,structural,a.transaction(task));
@@ -123,11 +127,11 @@ final class TaskDecoration {
         // Page navigation can replace the main window before its first buffer. That
         // gates the handle, not an already established task backdrop.
         dimReady|=drawn;
-        if(bar!=null&&(!drawn||alpha<=0))tx(t,"hide",new Class<?>[]{SurfaceControl.class},bar);
-        if(dim!=null&&(!dimEnabled||!dimReady||dimAlpha<=0))tx(t,"hide",new Class<?>[]{SurfaceControl.class},dim);
-        if(!drawn&&(!dimEnabled||!dimReady||dimAlpha<=0))return false;
+        if(bar!=null&&(!SHOW_NATIVE_HANDLE||!drawn||alpha<=0))tx(t,"hide",new Class<?>[]{SurfaceControl.class},bar);
+        if(dim!=null&&(!dimEnabled||!dimReady||dimAlpha<=0||dimAmount<=0))tx(t,"hide",new Class<?>[]{SurfaceControl.class},dim);
+        if(!drawn&&(!dimEnabled||!dimReady||dimAlpha<=0||dimAmount<=0))return false;
         SurfaceControl surface=(SurfaceControl)a.field(task,"mSurfaceControl");
-        if(drawn&&alpha>0){
+        if(drawn&&alpha>0&&SHOW_NATIVE_HANDLE){
         if(bar==null)bar=layer(parent,"SunWindow-handle");
         if(color!=handleColor){color=handleColor;tx(t,"setColor",new Class<?>[]{SurfaceControl.class,float[].class},bar,
             new float[]{((color>>16)&255)/255f,((color>>8)&255)/255f,(color&255)/255f});}
@@ -145,7 +149,7 @@ final class TaskDecoration {
         tx(t,"setAlpha",new Class<?>[]{SurfaceControl.class,float.class},bar,Math.max(0,Math.min(1,alpha)));
         tx(t,"show",new Class<?>[]{SurfaceControl.class},bar);
         }
-        if(!dimEnabled||!dimReady||dimAlpha<=0)return drawn;
+        if(!dimEnabled||!dimReady||dimAlpha<=0||dimAmount<=0)return drawn;
         // Keep the dim layer below the task, preserving its brightness and
         // leaving native system/IME windows above it.
         if(dim==null){

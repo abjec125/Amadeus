@@ -357,7 +357,7 @@ public final class SystemUiHost extends ContextWrapper implements ComponentCallb
         cleaned=false;connected=true;live=this;
         Config.hostPreferences=getSharedPreferences(Config.HOST_PREFERENCES,Context.MODE_PRIVATE);
         config=new Config(this);wm=getSystemService(WindowManager.class);
-        controls=new WindowControls(this);miniControls=new WindowControls(this);try{contacts=new ContactSwitchBar(this);}catch(RuntimeException unavailable){android.util.Log.i("NativeComplements","CONTACT_SWITCH_UNAVAILABLE "+unavailable.getClass().getSimpleName());}
+        controls=new WindowControls(this);miniControls=new WindowControls(this,true);try{contacts=new ContactSwitchBar(this);}catch(RuntimeException unavailable){android.util.Log.i("NativeComplements","CONTACT_SWITCH_UNAVAILABLE "+unavailable.getClass().getSimpleName());}
         extras=ProductFeatures.hostExtras(this);
         extras.startCompanions();
         updateCompanionEnvironment();

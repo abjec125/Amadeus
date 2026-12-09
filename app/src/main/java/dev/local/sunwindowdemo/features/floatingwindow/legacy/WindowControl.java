@@ -40,6 +40,24 @@ final class WindowControl {
         float preview=horizontal||before==null?requested:GestureMath.portraitPreview(before.scale(),requested);
         return new Resize(centered(p,preview,centerX(p),centerY(p)),requested);
     }
+    /** 角落缩放：以对角固定角(ax,ay)缩放，该角屏幕位置不动，窗口朝滑动方向伸缩。
+     *  anchorRight=固定角在窗口右侧(如右上角)；anchorBottom=固定角在窗口下侧。
+     *  ax/ay 为 NaN 时退化为中心缩放。 */
+    static Resize resizeAt(Geometry.Placement p,float scale,float normal,boolean landscape,boolean horizontal,
+                           Geometry.Placement before,float ax,float ay,boolean anchorRight,boolean anchorBottom,boolean direct){
+        float requested=GestureMath.clampScale(scale,normal,landscape,horizontal);
+        // direct=角落缩放：窗口要连续平滑地缩到最小，不能用 portraitPreview 限制视觉幅度。
+        float preview=direct||horizontal||before==null?requested:GestureMath.portraitPreview(before.scale(),requested);
+        Geometry.Placement result;
+        if(Float.isFinite(ax)&&Float.isFinite(ay)){
+            float nw=p.width()*preview,nh=p.height()*preview;
+            // 固定角不动 → 左上角 = 固定角 - (窗口在固定角方向的尺寸)
+            float nx=anchorRight?ax-nw:ax;
+            float ny=anchorBottom?ay-nh:ay;
+            result=new Geometry.Placement(p.width(),p.height(),preview,nx,ny);
+        }else result=centered(p,preview,centerX(p),centerY(p));
+        return new Resize(result,requested);
+    }
     record Drag(Geometry.Placement placement,float opacity) {}
     static Drag drag(Geometry.Placement base,float opacity,float progress,float cx,float cy){
         if(!Float.isFinite(progress)||!Float.isFinite(cx)||!Float.isFinite(cy))return null;

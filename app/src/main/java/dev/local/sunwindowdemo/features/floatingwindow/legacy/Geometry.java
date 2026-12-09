@@ -16,7 +16,8 @@ final class Geometry {
             ||!Float.isFinite(margin)||right<=left||bottom<=top||margin<0)throw new IllegalArgumentException("safe area");
         // Only the expanded mini changes: a landscape preview on a portrait display
         // spans the safe width, giving equal side margins like the reference preview.
-        float small=Math.min(.28f,normal);
+        // HyperOS mini (侧窗) uses 0.25 of the logical canvas; align with MIUI scale.
+        float small=Math.min(.25f,normal);
         boolean widePreview=large&&p.width()>p.height()&&bottom-top>right-left;
         float scale=widePreview?(right-left-2*margin)/p.width()
             :large?Math.max(small,Math.min(normal*.95f,p.width()>p.height()?.60f:.50f)):small;
@@ -79,8 +80,10 @@ final class Geometry {
         int w = appLandscape ? longSide : logicalShort;
         int h = appLandscape ? logicalShort : longSide;
         boolean displayPortrait = bottom - top >= right - left;
+        // HyperOS freeform normal window scale is 0.7 on portrait (logcat-confirmed
+        // MiuiFreeformModeTaskInfo mBounds 1080x1728 / scale 0.7).
         float scale = appLandscape ? (displayPortrait ? .9f : .75f)
-            : (displayPortrait ? .80f : 1f);
+            : (displayPortrait ? .70f : 1f);
         if (appLandscape == displayPortrait) scale *= (float) logicalShort / longSide;
         int availableW = right - left - 2 * margin;
         int availableH = bottom - top - 2 * margin;
