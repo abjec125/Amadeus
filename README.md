@@ -1,6 +1,6 @@
 # Amadeus
 
-一个面向类原生 Android 的 LSPosed 模块。在 [NativeComplements](https://github.com/AIXINJUELUOAI/NativeComplements) 的基础上，加入了长按识屏、类澎湃小窗等功能，并把管理界面重新设计成简洁的 Material You 风格。
+一个面向类原生 Android 的 LSPosed 模块。在 [NativeComplements](https://github.com/AIXINJUELUOAI/NativeComplements) 的基础上，加入了长按识屏、类澎湃小窗、全铺桌面与多选编辑、Dock 栏等功能，并把管理界面重新设计成简洁的 Material You 风格。
 
 > 本项目是 [NativeComplements](https://github.com/AIXINJUELUOAI/NativeComplements) 的 fork，遵循其 Apache-2.0 协议。修改与新增部分见 [NOTICE.md](NOTICE.md)。
 
@@ -15,7 +15,18 @@
 - 支持排除指定应用；识屏面板关闭后自动返回原应用。
 - 可在小黑盒等第三方 App 内使用（在 LSPosed 中勾选对应作用域）。
 
-### 小窗 / 多任务
+### 桌面
+- **全铺桌面**：可将所有已安装应用自动铺满桌面主页，按网格排列、左右滑动翻页，无需逐个从抽屉拖出。
+- **抽屉模式开关**：可关闭抽屉模式，去掉上划进入 All Apps 抽屉的入口。
+- **多选编辑**：长按桌面空白处进入多选，勾选后支持全选、批量移出桌面与批量卸载；移出桌面仅在抽屉模式下可用，防止误操作。可用"长按编辑"开关控制是否启用。
+- **多任务清除按钮**：自定义"全部清除"按钮，支持移到底部、常驻显示、水平居中，以及文字、尺寸与毛玻璃背景调节。
+
+### Dock 栏
+- 在桌面底部显示可自定义的 Dock 栏。
+- 支持实时高斯模糊（壁纸滚动时实时跟随）与液态玻璃效果（顶部高光 + 边缘描边）。
+- 托盘高度、圆角、不透明度与底色均可调节。
+
+### 小窗
 - 基于系统 freeform 的真实任务小窗，提供类澎湃小窗的使用体验。
 - 角落热区呼出、小白条上划触发；拖动把手移动、双击还原全屏、右下角缩放。
 - 触发限制：横屏/键盘禁用、指定应用禁用。
@@ -38,7 +49,7 @@
 
 1. 安装本项目的 APK。
 2. 在 LSPosed 中启用 **Amadeus** 模块。
-3. 勾选作用域：至少需要 `system`（系统框架）与 `android`；识屏需要在目标 App（如微信、小黑盒）中生效则勾选对应包名。
+3. 勾选作用域：至少需要 `system`（系统框架）与 `android`；识屏需要在目标 App（如微信、小黑盒）中生效则勾选对应包名；桌面 / Dock 栏 / 多任务功能需要勾选系统桌面（如 `com.google.android.apps.nexuslauncher`）。
 4. **重启手机**，让 hook 注入。
 5. 打开 Amadeus，按需开启功能。
 
