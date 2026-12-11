@@ -11,4 +11,5 @@ enum class Page(val title: String) {
     Background("后台管理"), BackgroundApp("后台管理"), BackgroundAdvanced("高级设置"),
     GameHandle("小白条位置"),
     SystemControls("状态栏与控制中心"),
+    Dock("Dock 栏"), Recents("多任务"),
 }

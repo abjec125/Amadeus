@@ -53,7 +53,7 @@ public class ConfigProvider extends ContentProvider {
         // SharedPreferences 会缓存首次读入的值，设置页保存后这里读到的仍是旧配置，
         // 导致切换方案无效。这里每次直接解析磁盘上的 xml 文件。
         int hold = 500, sensitivity = 1;
-        boolean sys = true, sup = false, suggest = true, hapticOff = false;
+        boolean enabled = true, sys = true, sup = false, suggest = true, hapticOff = false;
         String excluded = "";
         try {
             File f = new File(getContext().getApplicationInfo().dataDir,
@@ -77,7 +77,8 @@ public class ConfigProvider extends ContentProvider {
                             String key = parser.getAttributeValue(null, "name");
                             String value = parser.getAttributeValue(null, "value");
                             if (key == null || value == null) continue;
-                            if ("sys_select".equals(key)) sys = Boolean.parseBoolean(value);
+                            if ("pick_enabled".equals(key)) enabled = Boolean.parseBoolean(value);
+                            else if ("sys_select".equals(key)) sys = Boolean.parseBoolean(value);
                             else if ("suppress".equals(key)) sup = Boolean.parseBoolean(value);
                             else if ("suggest_mode".equals(key)) suggest = Boolean.parseBoolean(value);
                             else if ("haptic_off".equals(key)) hapticOff = Boolean.parseBoolean(value);
@@ -95,9 +96,9 @@ public class ConfigProvider extends ContentProvider {
         } catch (Throwable ignored) {
         }
         MatrixCursor c = new MatrixCursor(new String[]{
-                "hold_ms", "sys_select", "suppress", "excluded_pkgs", "suggest_mode",
+                "pick_enabled", "hold_ms", "sys_select", "suppress", "excluded_pkgs", "suggest_mode",
                 "sensitivity", "haptic_off"});
-        c.addRow(new Object[]{hold, sys ? 1 : 0, sup ? 1 : 0, excluded, suggest ? 1 : 0,
+        c.addRow(new Object[]{enabled ? 1 : 0, hold, sys ? 1 : 0, sup ? 1 : 0, excluded, suggest ? 1 : 0,
                 sensitivity, hapticOff ? 1 : 0});
         return c;
     }

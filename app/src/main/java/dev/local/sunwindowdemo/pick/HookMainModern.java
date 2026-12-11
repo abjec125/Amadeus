@@ -50,7 +50,7 @@ public final class HookMainModern {
         try { android.util.Log.i(TAG, msg); } catch (Throwable ignored) {}
     }
 
-    private static boolean suppressNative() { return Config.suppress(); }
+    private static boolean suppressNative() { return Config.enabled() && Config.suppress(); }
     private static boolean systemSelectMode() { return Config.sysSelect(); }
     private static boolean sysBusy() {
         return System.currentTimeMillis() < sSysBusyUntil || SystemSelect.isBusy();
@@ -289,6 +289,7 @@ public final class HookMainModern {
     private static void handleTouch(Activity activity, MotionEvent ev, View source) {
         if (activity == null || ev == null) return;
         Config.refresh(activity);
+        if (!Config.enabled()) { cancelPending(); return; }  // 总开关关闭：识屏触摸逻辑完全不生效
         sendHeartbeat(activity);
         int actionNow = ev.getActionMasked();
         if (skip(activity) && actionNow == MotionEvent.ACTION_DOWN) return;

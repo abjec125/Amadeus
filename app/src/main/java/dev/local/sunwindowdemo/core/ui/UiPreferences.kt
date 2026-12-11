@@ -13,6 +13,10 @@ class UiPreferences(private val context: Context) {
         private const val KEY_DARK_FOLLOW = "dark_follow_system"
         private const val KEY_DARK_OVERRIDE = "dark_override"
         private const val KEY_DYNAMIC = "dynamic_color"
+        private const val KEY_WALLPAPER_MODE = "wallpaper_mode"
+        private const val KEY_CUSTOM_WALLPAPER = "custom_wallpaper"
+        /** 自定义壁纸在应用私有目录中的固定文件名。 */
+        const val CUSTOM_WALLPAPER_FILE = "custom_wallpaper.img"
     }
 
     private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -31,4 +35,14 @@ class UiPreferences(private val context: Context) {
     var dynamicColor: Boolean
         get() = prefs.getBoolean(KEY_DYNAMIC, true)
         set(value) = prefs.edit().putBoolean(KEY_DYNAMIC, value).apply()
+
+    /** 模块界面背景模式：0=动态取色（默认），1=桌面壁纸，2=自定义壁纸。 */
+    var wallpaperMode: Int
+        get() = prefs.getInt(KEY_WALLPAPER_MODE, 0)
+        set(value) = prefs.edit().putInt(KEY_WALLPAPER_MODE, value).apply()
+
+    /** 是否已保存自定义壁纸图片。 */
+    var hasCustomWallpaper: Boolean
+        get() = prefs.getBoolean(KEY_CUSTOM_WALLPAPER, false)
+        set(value) = prefs.edit().putBoolean(KEY_CUSTOM_WALLPAPER, value).apply()
 }

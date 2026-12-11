@@ -14,6 +14,7 @@ import java.util.Set;
  */
 final class Config {
     private static volatile long lastRead = 0;
+    private static volatile boolean enabled = true;
     private static volatile int hold = 500;
     private static volatile boolean sysSelect = true;
     private static volatile boolean suppress = true;
@@ -25,6 +26,7 @@ final class Config {
 
     private Config() {}
 
+    static boolean enabled() { refresh(null); return enabled; }
     static int holdMs() { refresh(null); return Math.max(100, Math.min(5000, hold)); }
     static boolean sysSelect() { return sysSelect; }
     static boolean suppress() { return suppress; }
@@ -47,6 +49,7 @@ final class Config {
         try {
             c = ctx.getContentResolver().query(ConfigProvider.URI, null, null, null, null);
             if (c != null && c.moveToFirst()) {
+                int idxEn = c.getColumnIndex("pick_enabled");
                 int idxH = c.getColumnIndex("hold_ms");
                 int idxS = c.getColumnIndex("sys_select");
                 int idxP = c.getColumnIndex("suppress");
@@ -54,6 +57,7 @@ final class Config {
                 int idxG = c.getColumnIndex("suggest_mode");
                 int idxSen = c.getColumnIndex("sensitivity");
                 int idxHap = c.getColumnIndex("haptic_off");
+                if (idxEn >= 0) enabled = c.getInt(idxEn) == 1;
                 if (idxH >= 0) hold = c.getInt(idxH);
                 if (idxS >= 0) sysSelect = c.getInt(idxS) == 1;
                 if (idxP >= 0) suppress = c.getInt(idxP) == 1;

@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.local.sunwindowdemo.core.RootCommand
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.local.sunwindowdemo.core.ui.ComplementsTheme
@@ -25,6 +26,8 @@ open class MainActivity : ComponentActivity() {
     private var darkOverride by mutableStateOf(false)
     private var dynamicColor by mutableStateOf(true)
     private var themeRevision by mutableStateOf(0)
+    private var wallpaperMode by mutableIntStateOf(0)
+    private var wallpaperRevision by mutableIntStateOf(0)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -35,11 +38,14 @@ open class MainActivity : ComponentActivity() {
         setContent {
             val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
             val dark = if (darkFollow) systemDark else darkOverride
-            ComplementsTheme(dark = dark, dynamic = dynamicColor) {
+            ComplementsTheme(dark = dark, dynamic = dynamicColor,
+                wallpaperMode = wallpaperMode, wallpaperRevision = wallpaperRevision) {
                 ModuleApp(controller, initialPage, ::openPage, ::finish, initialAppPackage,
                     { openAppSettings(Page.IconApp, it) }, { openAppSettings(Page.BackgroundApp, it) },
                     { openAppSettings(Page.BackgroundAdvanced, it) },
-                    uiPrefs, ::onDarkFollowChange, ::onDarkOverrideChange, ::onDynamicChange, themeRevision)
+                    uiPrefs, ::onDarkFollowChange, ::onDarkOverrideChange, ::onDynamicChange, themeRevision,
+                    wallpaperMode = wallpaperMode, onWallpaperModeChange = ::onWallpaperModeChange,
+                    wallpaperRevision = wallpaperRevision, onWallpaperChanged = ::onWallpaperChanged)
             }
         }
         if (intent.action == "recover") controller.restore()
@@ -54,9 +60,12 @@ open class MainActivity : ComponentActivity() {
         darkFollow = uiPrefs.darkFollowSystem
         darkOverride = uiPrefs.darkOverride
         dynamicColor = uiPrefs.dynamicColor
+        wallpaperMode = uiPrefs.wallpaperMode
     }
     private fun onDarkFollowChange(value: Boolean) { uiPrefs.darkFollowSystem = value; darkFollow = value; themeRevision++ }
     private fun onDarkOverrideChange(value: Boolean) { uiPrefs.darkOverride = value; darkOverride = value; themeRevision++ }
+    private fun onWallpaperModeChange(value: Int) { uiPrefs.wallpaperMode = value; wallpaperMode = value; themeRevision++ }
+    private fun onWallpaperChanged() { wallpaperRevision++ }
     private fun onDynamicChange(value: Boolean) { uiPrefs.dynamicColor = value; dynamicColor = value; themeRevision++ }
     override fun onResume() { super.onResume(); if (::controller.isInitialized) controller.resume(); if (::uiPrefs.isInitialized) syncThemePrefs() }
     override fun onNewIntent(intent: Intent) {

@@ -20,6 +20,16 @@
     public void onModuleLoaded(...);
     public void onPackageLoaded(...);
 }
+-keep class dev.local.sunwindowdemo.features.dock.DockModule {
+    <init>(...);
+    public void onModuleLoaded(...);
+    public void onPackageLoaded(...);
+}
+-keep class dev.local.sunwindowdemo.features.recents.RecentsModule {
+    <init>(...);
+    public void onModuleLoaded(...);
+    public void onPackageLoaded(...);
+}
 # Keep native host-loader ABI literals unchanged through dependency optimization.
 -keepnames class kotlin.** { *; }
 -keepnames class androidx.** { *; }

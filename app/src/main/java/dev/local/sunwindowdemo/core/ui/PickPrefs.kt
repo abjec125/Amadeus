@@ -8,6 +8,7 @@ import android.content.Context
  * through ConfigProvider, so writing here directly changes live behaviour.
  */
 data class PickConfig(
+    val enabled: Boolean = true,
     val holdMs: Int = 500,
     val sysSelect: Boolean = true,
     val suppress: Boolean = false,
@@ -22,6 +23,7 @@ class PickPrefs(private val context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     fun read() = PickConfig(
+        enabled = !prefs.contains("pick_enabled") || prefs.getBoolean("pick_enabled", true),
         holdMs = prefs.getInt("hold_ms", 500),
         sysSelect = !prefs.contains("sys_select") || prefs.getBoolean("sys_select", true),
         suppress = prefs.contains("suppress") && prefs.getBoolean("suppress", false),
@@ -35,6 +37,7 @@ class PickPrefs(private val context: Context) {
 
     fun save(c: PickConfig) {
         prefs.edit()
+            .putBoolean("pick_enabled", c.enabled)
             .putInt("hold_ms", c.holdMs.coerceIn(100, 5000))
             .putBoolean("sys_select", c.sysSelect)
             .putBoolean("suppress", c.suppress)

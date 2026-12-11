@@ -50,7 +50,6 @@ fun SettingRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? =
         leading?.invoke()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         trailing?.invoke()
     }
@@ -66,7 +65,6 @@ fun ToggleRow(title: String, subtitle: String? = null, value: Boolean, enabled: 
         val alpha = if (enabled) 1f else 0.38f
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
         }
         Switch(checked = value, onCheckedChange = null, enabled = enabled)
     }
@@ -83,7 +81,6 @@ fun IconToggleRow(title: String, subtitle: String? = null, value: Boolean, onCha
         leading()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = value, onCheckedChange = null)
     }
@@ -107,7 +104,6 @@ fun IconSliderRow(title: String, subtitle: String? = null, value: Int, range: In
                 colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
                     disabledActiveTickColor = Color.Transparent, disabledInactiveTickColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = title })
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -124,8 +120,7 @@ fun SplitSwitchRow(title: String, subtitle: String? = null, value: Boolean, onTo
             leading?.invoke()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+                }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -165,14 +160,11 @@ fun SliderRow(title: String, subtitle: String? = null, value: Int, range: IntRan
             colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
                 disabledActiveTickColor = Color.Transparent, disabledInactiveTickColor = Color.Transparent), steps = steps,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = title })
-        if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 fun Hint(text: String) {
-    Text(text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
