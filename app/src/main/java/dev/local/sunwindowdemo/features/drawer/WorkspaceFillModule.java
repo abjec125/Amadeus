@@ -83,7 +83,11 @@ public final class WorkspaceFillModule extends XposedModule {
                 Object result = chain.proceed();
                 try {
                     if (queued[0]) return result;
-                    if (!readEnabled()) { note("disabled, skip fill"); return result; }
+                    if (!readEnabled()) {
+                        note("disabled, skip fill");
+                        markSnapMode(false);   // 抽屉模式也记录 mode=false，保证切回全铺时能识别模式切换、清空黑名单恢复
+                        return result;
+                    }
                     queued[0] = true;
                     Object launcher = chain.getThisObject();
                     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -205,14 +209,74 @@ public final class WorkspaceFillModule extends XposedModule {
         int[] screen = {0};
         int[] nextX = {0}, nextY = {0};
         List<Object> toAdd = new ArrayList<>();
-        // 全铺模式语义=所有 app 铺满桌面。抽屉模式移出的 app 在切回全铺时应全部恢复，
-        // 因此这里清空黑名单（移出桌面已限制为仅抽屉模式可用，全铺模式不再认黑名单）。
+        Set<String> addedPkgs = new HashSet<>();
+
+        // ===== 持久黑名单机制：区分"用户移除的 app"、"新装 app"、"抽屉模式移出的 app" =====
+        // desk_fill_state.conf : 第一行 mode=true/false（上次填充时的模式），后面每行=上次填充后桌面包名
+        // desk_removed.conf     : 持久黑名单（每行一个包名）。用户主动移除的 app 永久跳过，跨重启保留。
+        // 规则：
+        //  1) 模式切换(抽屉->全铺)：清空黑名单，恢复此前移出/移除的 app，全量补铺。
+        //  2) 全铺续跑：快照里有、当前桌面没有、且不在黑名单的 pkg = 用户用系统功能移除 -> 写入黑名单。
+        //  3) 遍历 allApps：已在桌面 -> 跳过；在黑名单 -> 跳过（关键修复，跨重启不复活）；否则补上。
+        String STATE = "/data/data/com.google.android.apps.nexuslauncher/files/desk_fill_state.conf";
+        String BLACK = "/data/data/com.google.android.apps.nexuslauncher/files/desk_removed.conf";
+
+        boolean nowFull = readEnabled();
+        boolean wasFull = false;
+        Set<String> snapshot = new HashSet<>();
         try {
-            java.io.File bf = new java.io.File(
-                    "/data/data/com.google.android.apps.nexuslauncher/files/desk_removed.conf");
-            if (bf.exists()) bf.delete();
-        } catch (Throwable ignored) {}
-        note("BLACKLIST cleared for full-desk refill");
+            java.io.File sf = new java.io.File(STATE);
+            if (sf.exists()) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(sf));
+                String ln; boolean first = true;
+                while ((ln = br.readLine()) != null) {
+                    ln = ln.trim();
+                    if (ln.isEmpty()) continue;
+                    if (first && ln.startsWith("mode=")) {
+                        wasFull = Boolean.parseBoolean(ln.substring(5).trim());
+                        first = false; continue;
+                    }
+                    first = false;
+                    snapshot.add(ln);
+                }
+                br.close();
+            }
+        } catch (Throwable t) { note("state read err " + t); }
+
+        // 读持久黑名单
+        Set<String> removed = new LinkedHashSet<>();
+        try {
+            java.io.File bf = new java.io.File(BLACK);
+            if (bf.exists()) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(bf));
+                String ln;
+                while ((ln = br.readLine()) != null) {
+                    ln = ln.trim();
+                    if (!ln.isEmpty()) removed.add(ln);
+                }
+                br.close();
+            }
+        } catch (Throwable t) { note("blacklist read err " + t); }
+
+        boolean modeSwitched = (wasFull != nowFull);
+        // 抽屉 -> 全铺：清空黑名单，恢复所有此前移出/移除的 app
+        if (modeSwitched && nowFull && !removed.isEmpty()) {
+            removed.clear();
+            note("MODE -> full-desk: BLACKLIST cleared");
+        }
+        // 全铺续跑：检测用户用系统功能移除的 app（快照里有、桌面已无、不在黑名单）
+        int newlyRemoved = 0;
+        if (nowFull && !modeSwitched) {
+            for (String p : snapshot) {
+                if (!existingPkgs.contains(p) && !removed.contains(p)) {
+                    removed.add(p);
+                    newlyRemoved++;
+                    note("DETECT user-removed: " + p);
+                }
+            }
+        }
+        note("FILL_STATE nowFull=" + nowFull + " wasFull=" + wasFull + " switched=" + modeSwitched
+                + " snapshot=" + snapshot.size() + " blacklist=" + removed.size() + " newRemoved=" + newlyRemoved);
 
         int skipped = 0;
         for (Object app : data) {
@@ -228,6 +292,12 @@ public final class WorkspaceFillModule extends XposedModule {
                 }
             } catch (Throwable ignored) {}
             if (appPkg != null && existingPkgs.contains(appPkg)) { skipped++; continue; }
+            // 持久黑名单：用户移除的 app 在任何一轮填充都不补回（跨重启生效）
+            if (appPkg != null && removed.contains(appPkg)) {
+                note("SKIP blacklisted: " + appPkg);
+                skipped++;
+                continue;
+            }
             try {
                 Object wi = wsCtor.newInstance(app);   // WorkspaceItemInfo(AppInfo) 带真实图标
                 // 找空位：从当前 screen 的 nextX/nextY 开始，跳到下一页末尾
@@ -251,8 +321,37 @@ public final class WorkspaceFillModule extends XposedModule {
                 }
                 if (!found) continue;
                 toAdd.add(wi);
+                if (appPkg != null) addedPkgs.add(appPkg);
             } catch (Throwable t) { note("app skip " + t); }
         }
+
+        // 写回持久黑名单（用户移除的 app 跨重启保留，这是不复活的关键）
+        try {
+            StringBuilder bb = new StringBuilder();
+            for (String p : removed) bb.append(p).append('\n');
+            java.io.File bf = new java.io.File(BLACK);
+            java.io.File bparent = bf.getParentFile();
+            if (bparent != null && !bparent.exists()) bparent.mkdirs();
+            java.io.FileWriter bfw = new java.io.FileWriter(bf, false);
+            bfw.write(bb.toString()); bfw.close();
+            note("BLACKLIST saved n=" + removed.size());
+        } catch (Throwable t) { note("blacklist write err " + t); }
+
+        // 写回快照：mode=当前是否全铺 + 填充后桌面所有包名（已有 + 本次新增）
+        try {
+            Set<String> allOnDesk = new HashSet<>(existingPkgs);
+            allOnDesk.addAll(addedPkgs);
+            StringBuilder sb = new StringBuilder();
+            sb.append("mode=").append(nowFull).append('\n');
+            for (String p : allOnDesk) sb.append(p).append('\n');
+            java.io.File sf = new java.io.File(STATE);
+            java.io.File parent = sf.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            java.io.FileWriter fw = new java.io.FileWriter(sf, false);
+            fw.write(sb.toString()); fw.close();
+            note("STATE saved mode=" + nowFull + " pkgs=" + allOnDesk.size());
+        } catch (Throwable t) { note("state write err " + t); }
+
         if (toAdd.isEmpty()) { note("nothing to add"); return; }
         addItems.invoke(getWriter.invoke(controller), toAdd);
         note("FILLED apps=" + toAdd.size() + " skipped=" + skipped + " pages=" + (screen[0] + 1));
@@ -271,6 +370,31 @@ public final class WorkspaceFillModule extends XposedModule {
             Object cbTask = Proxy.newProxyInstance(cl, new Class<?>[]{cbTaskCls}, cbHandler);
             scheduleCb.invoke(controller, cbTask);
         }
+    }
+
+    /** 只改快照首行 mode=，保留包名列表（抽屉模式下也记录，供切回全铺时识别模式切换）。 */
+    private void markSnapMode(boolean full) {
+        String STATE = "/data/data/com.google.android.apps.nexuslauncher/files/desk_fill_state.conf";
+        try {
+            java.io.File sf = new java.io.File(STATE);
+            StringBuilder sb = new StringBuilder();
+            sb.append("mode=").append(full).append('\n');
+            if (sf.exists()) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(sf));
+                String ln;
+                while ((ln = br.readLine()) != null) {
+                    ln = ln.trim();
+                    if (ln.isEmpty() || ln.startsWith("mode=")) continue;
+                    sb.append(ln).append('\n');
+                }
+                br.close();
+            }
+            java.io.File parent = sf.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            java.io.FileWriter fw = new java.io.FileWriter(sf, false);
+            fw.write(sb.toString()); fw.close();
+            note("SNAP mode=" + full);
+        } catch (Throwable t) { note("markSnapMode err " + t); }
     }
 
     private Object idpInstance(Class<?> want, ClassLoader cl) {
