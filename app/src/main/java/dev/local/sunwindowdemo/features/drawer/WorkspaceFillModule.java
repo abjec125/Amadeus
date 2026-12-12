@@ -103,18 +103,57 @@ public final class WorkspaceFillModule extends XposedModule {
                 return result;
             });
 
+            // hook ModelLauncherCallbacks.onPackageAdded：shell/pm 装 app 时必走这里。
+            // 原方法把 PackageUpdatedTask 入队（新 app 进 allAppsList.data），我们在其后 enqueue 填充任务。
+            try {
+                Class<?> cbCls = Class.forName("com.android.launcher3.model.ModelLauncherCallbacks", false, cl);
+                Method onAdded = null;
+                for (Method m : cbCls.getDeclaredMethods())
+                    if ("onPackageAdded".equals(m.getName()) && m.getParameterCount() == 2) { onAdded = m; break; }
+                if (onAdded != null) {
+                    onAdded.setAccessible(true);
+                    hook(onAdded).setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+                        Object result = chain.proceed();
+                        try {
+                            if (!readEnabled()) return result;
+                            String addedPkg = String.valueOf(chain.getArg(0));
+                            note("PACKAGE_ADDED " + addedPkg + ", schedule fill");
+                            Object callbacks = chain.getThisObject();
+                            Object executor = fieldOrGetter(callbacks, "taskExecutor");
+                            if (executor == null) { note("NO taskExecutor"); return result; }
+                            Method accept = findMethod(executor.getClass(), "accept");
+                            if (accept == null) { note("NO accept"); return result; }
+                            enqueueFill(executor, accept, taskIface, itemInfoCls, appInfoCls,
+                                    wsCtor, findSpace, addItems, getWriter, scheduleCb,
+                                    coordCls, intSetCls, cbTaskCls, cl);
+                        } catch (Throwable t) { note("onPackageAdded fill err " + t); }
+                        return result;
+                    });
+                    note("PACKAGE_ADDED hook installed");
+                } else note("NO onPackageAdded");
+            } catch (Throwable t) { note("pkg hook fail " + t); }
+
             blockDrawer(cl);
             note("READY desk-fill");
         } catch (Throwable e) { note("HOOK_FAILED " + e); }
     }
 
+    /** 从 launcher 拿 model，提交填充任务（onResume 路径）。 */
     private void submitFill(Object launcher, Method enqueue, Class<?> taskIface,
                             Class<?> itemInfoCls, Class<?> appInfoCls, Constructor<?> wsCtor,
                             Method findSpace, Method addItems, Method getWriter, Method scheduleCb,
                             Class<?> coordCls, Class<?> intSetCls, Class<?> cbTaskCls, ClassLoader cl) throws Exception {
                     Object model = fieldOrGetter(launcher, "mModel", "getModel");
                     if (model == null) { note("NO model on launcher"); return; }
-                    // 动态代理 ModelUpdateTask
+                    enqueueFill(model, enqueue, taskIface, itemInfoCls, appInfoCls, wsCtor,
+                            findSpace, addItems, getWriter, scheduleCb, coordCls, intSetCls, cbTaskCls, cl);
+    }
+
+    /** 通用：把填充任务 enqueue 到给定 target（model 或 taskExecutor），方法为 enqueue/accept。 */
+    private void enqueueFill(Object target, Method enqueue, Class<?> taskIface,
+                            Class<?> itemInfoCls, Class<?> appInfoCls, Constructor<?> wsCtor,
+                            Method findSpace, Method addItems, Method getWriter, Method scheduleCb,
+                            Class<?> coordCls, Class<?> intSetCls, Class<?> cbTaskCls, ClassLoader cl) throws Exception {
                     InvocationHandler handler = (proxy, method, args) -> {
                         note("PROXY invoke " + method.getName() + " args=" + (args == null ? 0 : args.length));
                         if ("execute".equals(method.getName()) && args != null && args.length >= 3) {
@@ -126,7 +165,7 @@ public final class WorkspaceFillModule extends XposedModule {
                         return null;
                     };
                     Object task = Proxy.newProxyInstance(cl, new Class<?>[]{taskIface}, handler);
-                    enqueue.invoke(model, task);
+                    enqueue.invoke(target, task);
                     note("FILL_QUEUED");
     }
 

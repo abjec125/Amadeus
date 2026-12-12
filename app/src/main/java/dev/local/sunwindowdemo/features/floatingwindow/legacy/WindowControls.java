@@ -730,7 +730,9 @@ final class WindowControls {
             float touchLength=Math.max(dp(120),length+dp(64)),touchDepth=dp(72);
             if(landscape)rect(5,handleLeft?Math.min(x,x-handleOffset+dp(12))-touchDepth:Math.max(x+w,x+w+handleOffset-dp(12)),
                 y+h/2-touchLength/2,touchDepth,touchLength);
-            else rect(5,x+w/2-touchLength/2,y+h+handleOffset-dp(12),touchLength,touchDepth);
+            // 白条热区下移到窗口底边之外，避免侵入窗口底部遮挡应用底部按钮
+            // （如微信发送键）。原为 y+h+handleOffset-dp(12)，热区顶部伸进窗口 12dp。
+            else rect(5,x+w/2-touchLength/2,y+h+handleOffset+dp(4),touchLength,touchDepth);
         }
         layoutContactInput();
         // index 7 = normal 大窗顶部拖动把手（压在窗口上沿中央）
@@ -743,9 +745,11 @@ final class WindowControls {
         if(views.size()>9){
             if(inputPending){views.get(8).setVisibility(View.GONE);views.get(9).setVisibility(View.GONE);}
             else{
-                float cs=dp(44);
-                rect(8,x,y+h-cs,cs,cs);
-                rect(9,x+w-cs,y+h-cs,cs,cs);
+                // 缩放把手热区以窗口角为圆心、跨窗口边界（内半 + 外半），避免侵入应用底部按钮
+                // （如微信右下角发送键）。原来 44dp 全在窗口内，正好盖住发送键导致点不动。
+                float cs=dp(24);
+                rect(8,x-cs/2,y+h-cs/2,cs,cs);
+                rect(9,x+w-cs/2,y+h-cs/2,cs,cs);
                 views.get(8).invalidate();views.get(9).invalidate();
             }
         }

@@ -16,7 +16,7 @@ final class AndroidWindowPresentation {
                 if(route==WindowPresentation.Route.PRIORITY_HIDDEN){a.opacity(s.task,0);visible(s,false);return;}
                 visible(s,true);a.opacity(s.task,1);
                 Rect parent=(Rect)a.call(s.parent,"getBounds");Geometry.Placement p=s.placement;
-                a.transform(s.task,p.scale(),p.x()-parent.left,p.y()-parent.top);return;
+                transformTask(s,p,parent);return;
             }
             case SUSPENDED -> {
                 visible(s,false);a.opacity(s.task,0);if(s.decoration!=null)s.decoration.hide(s.task);return;
@@ -52,6 +52,29 @@ final class AndroidWindowPresentation {
             default -> throw new IllegalStateException("unexpected native presentation route");
         }
     }
+    /**
+     * normal 窗：给应用内容四周留一圈内边距（"边框"），把显示内容往里挤，
+     * 避免底部按钮（如微信发送键）被窗口控制层的白条/角标热区吞掉点击。
+     * 只缩小 task surface 的 transform，不改 placement——控制层仍贴窗口外框，
+     * 正好落在留白区；app 触摸由系统按 surface 变换自动映射，点击仍准确。
+     */
+    private void transformTask(WindowEngine.Session s,Geometry.Placement p,Rect parent)throws Exception{
+        FrameworkAccess a=owner.a;
+        float scale=p.scale(),px=p.x()-parent.left,py=p.y()-parent.top;
+        if("normal".equals(s.frame)){
+            float density=a.config(s.task,false).densityDpi/160f;
+            float inset=12f*density;                       // 四周缩进 12dp
+            float dispW=p.width()*scale,dispH=p.height()*scale;
+            if(dispW>inset*4&&dispH>inset*4){
+                float innerScale=scale*(dispW-2f*inset)/dispW;
+                // 内容在窗口框内居中缩进
+                px+=inset;py+=inset;
+                scale=innerScale;
+            }
+        }
+        a.transform(s.task,scale,px,py);
+    }
+
     void visible(WindowEngine.Session s,boolean visible)throws Exception{
         FrameworkAccess a=owner.a;
         if(visible&&!s.surfaceHidden)return;
@@ -66,7 +89,7 @@ final class AndroidWindowPresentation {
             if(adjusted!=null&&!adjusted.equals(s.placement)){s.placement=adjusted;owner.imePlacementChanged(s);}
         }
         Rect parent=(Rect)a.call(s.parent,"getBounds");Geometry.Placement p=s.placement;
-        a.transform(s.task,p.scale(),p.x()-parent.left,p.y()-parent.top);
+        transformTask(s,p,parent);
         float density=a.config(s.task,false).densityDpi/160f;
         Object main=a.call(s.task,"getTopVisibleAppMainWindow");
         WindowPresentation.Crop crop;

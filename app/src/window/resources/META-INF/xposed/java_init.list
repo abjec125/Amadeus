@@ -6,3 +6,4 @@ dev.local.sunwindowdemo.features.dock.DockModule
 dev.local.sunwindowdemo.features.recents.RecentsModule
 dev.local.sunwindowdemo.features.drawer.WorkspaceFillModule
 dev.local.sunwindowdemo.features.drawer.MultiSelectModule
+dev.local.sunwindowdemo.features.lockscreen.LockScreenModule

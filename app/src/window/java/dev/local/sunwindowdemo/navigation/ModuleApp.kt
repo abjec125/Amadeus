@@ -1,7 +1,10 @@
 package dev.local.sunwindowdemo.navigation
 
 import android.content.Intent
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
+import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -24,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +37,36 @@ import dev.local.sunwindowdemo.features.floatingwindow.ui.*
 
 /** Bottom navigation destinations. */
 enum class Tab { Home, Settings }
+
+/** 主页随机展示的名师名句。每次进入主页随机取一条。 */
+private const val QUOTES = "不积跬步，无以至千里；不积小流，无以成江海。|荀子\n" +
+        "天行健，君子以自强不息；地势坤，君子以厚德载物。|《周易》\n" +
+        "路漫漫其修远兮，吾将上下而求索。|屈原\n" +
+        "三人行，必有我师焉；择其善者而从之，其不善者而改之。|孔子\n" +
+        "千里之行，始于足下。|老子\n" +
+        "宝剑锋从磨砺出，梅花香自苦寒来。|佚名\n" +
+        "业精于勤，荒于嬉；行成于思，毁于随。|韩愈\n" +
+        "老骥伏枥，志在千里；烈士暮年，壮心不已。|曹操\n" +
+        "长风破浪会有时，直挂云帆济沧海。|李白\n" +
+        "穷则独善其身，达则兼济天下。|孟子\n" +
+        "勿以恶小而为之，勿以善小而不为。|刘备\n" +
+        "纸上得来终觉浅，绝知此事要躬行。|陆游\n" +
+        "问渠那得清如许？为有源头活水来。|朱熹\n" +
+        "不识庐山真面目，只缘身在此山中。|苏轼\n" +
+        "天生我材必有用，千金散尽还复来。|李白\n" +
+        "静以修身，俭以养德。|诸葛亮\n" +
+        "过而能改，善莫大焉。|《左传》\n" +
+        "知之为知之，不知为不知，是知也。|孔子\n" +
+        "锲而不舍，金石可镂。|荀子\n" +
+        "海纳百川，有容乃大；壁立千仞，无欲则刚。|林则徐"
+
+private data class Quote(val text: String, val author: String)
+
+private fun randomQuote(): Quote {
+    val lines = QUOTES.lines().filter { it.contains('|') }
+    val parts = lines.random().split('|', limit = 2)
+    return Quote(parts[0], parts.getOrElse(1) { "" })
+}
 
 /**
  * Amadeus standalone product shell.
@@ -73,7 +107,9 @@ fun ModuleApp(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        bottomBar = { AmadeusBottomBar(tab) { tab = it } },
+        // 切 tab 时清空二级菜单：否则在设置的二级页点"主页"只换了 tab，
+        // detail 仍非空导致 target 优先显示二级页，必须点左上角返回才回主页。
+        bottomBar = { AmadeusBottomBar(tab) { tab = it; detail = null } },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             // Which page is currently shown; drives the cross-fade transition.
@@ -83,6 +119,7 @@ fun ModuleApp(
                 detail is Detail.Dock -> "dock"
                 detail is Detail.Recents -> "recents"
                 detail is Detail.Drawer -> "drawer"
+                detail is Detail.LockScreen -> "lockscreen"
                 detail is Detail.About -> "about"
                 detail is Detail.Blocked -> "blocked"
                 tab == Tab.Home -> "home"
@@ -114,19 +151,22 @@ fun ModuleApp(
                     "drawer" -> DetailScreen(Detail.Drawer, controller, uiPrefs, onDarkFollow, onDarkOverride,
                         onDynamic, navigate, appPackage, onBack = { detail = null },
                         onOpenBlocked = { detail = Detail.Blocked })
+                    "lockscreen" -> DetailScreen(Detail.LockScreen, controller, uiPrefs, onDarkFollow, onDarkOverride,
+                        onDynamic, navigate, appPackage, onBack = { detail = null },
+                        onOpenBlocked = { detail = Detail.Blocked })
                     "about" -> DetailScreen(Detail.About, controller, uiPrefs, onDarkFollow, onDarkOverride,
                         onDynamic, navigate, appPackage, onBack = { detail = null },
                         onOpenBlocked = { detail = Detail.Blocked })
                     "blocked" -> DetailScreen(Detail.Blocked, controller, uiPrefs, onDarkFollow, onDarkOverride,
                         onDynamic, navigate, appPackage, onBack = { detail = null },
                         onOpenBlocked = { detail = Detail.Blocked })
-                    "home" -> AmadeusHome(controller, onOpenWindow = { detail = Detail.Window },
-                        onOpenPick = { detail = Detail.Pick }, onOpenSettings = { tab = Tab.Settings })
+                    "home" -> AmadeusHome(controller)
                     else -> AmadeusSettings(controller, uiPrefs, onDarkFollow, onDarkOverride, onDynamic,
                         onOpenWindow = { detail = Detail.Window }, onOpenPick = { detail = Detail.Pick },
                         onOpenDock = { detail = Detail.Dock },
                         onOpenRecents = { detail = Detail.Recents },
                         onOpenDrawer = { detail = Detail.Drawer },
+                        onOpenLockScreen = { detail = Detail.LockScreen },
                         onOpenAbout = { detail = Detail.About },
                         wallpaperMode = wallpaperMode, onWallpaperModeChange = onWallpaperModeChange,
                         onWallpaperChanged = onWallpaperChanged)
@@ -142,6 +182,7 @@ private sealed class Detail {
     data object Dock : Detail()
     data object Recents : Detail()
     data object Drawer : Detail()
+    data object LockScreen : Detail()
     data object About : Detail()
     data object Blocked : Detail()
 }
@@ -196,12 +237,7 @@ private fun TabIcon(tab: Tab, selected: Boolean) {
 // ---------------- Home ----------------
 
 @Composable
-private fun AmadeusHome(
-    controller: WindowController,
-    onOpenWindow: () -> Unit,
-    onOpenPick: () -> Unit,
-    onOpenSettings: () -> Unit,
-) {
+private fun AmadeusHome(controller: WindowController) {
     val ctx = LocalContext.current
     val working = controller.runtime.received && controller.runtime.compatible && controller.preferences.enabled
     val version = ModuleInfo.managerVersion()
@@ -245,31 +281,55 @@ private fun AmadeusHome(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Status card (green when working, neutral otherwise), mirrors Cirno.
+            // Status card：激活时铺动态 GIF 背景（透明角色图），未激活用中性纯色。
             val statusBg = if (working) Color(0xFFC8F2D6) else MaterialTheme.colorScheme.surfaceBright
-            val statusFg = if (working) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant
             Surface(shape = RoundedCornerShape(20.dp), color = statusBg,
-                modifier = Modifier.weight(1f).height(180.dp).clickable(onClick = onOpenWindow)) {
-                Box(Modifier.fillMaxSize().padding(16.dp)) {
-                    Column {
-                        val statusText = if (working) Color(0xFF1B5E36) else MaterialTheme.colorScheme.onSurface
-                        val statusSub = if (working) Color(0xFF2F6B49) else MaterialTheme.colorScheme.onSurfaceVariant
-                        Text(if (working) "工作中" else "未激活", fontSize = 20.sp, fontWeight = FontWeight.Medium,
-                            color = statusText)
-                        Text("版本: $version", fontSize = 13.sp, color = statusSub)
+                modifier = Modifier.weight(1f).height(180.dp).clip(RoundedCornerShape(20.dp))) {
+                Box(Modifier.fillMaxSize()) {
+                    if (working) {
+                        // 原生 ImageDecoder 播放 raw GIF，无第三方依赖
+                        AndroidView(
+                            factory = { c ->
+                                ImageView(c).apply {
+                                    scaleType = ImageView.ScaleType.FIT_END
+                                    adjustViewBounds = true
+                                    try {
+                                        val src = ImageDecoder.createSource(c.resources,
+                                            dev.local.sunwindowdemo.R.raw.status_working)
+                                        val drawable = ImageDecoder.decodeDrawable(src)
+                                        setImageDrawable(drawable)
+                                        if (drawable is AnimatedImageDrawable) {
+                                            drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                                            drawable.start()
+                                        }
+                                    } catch (_: Throwable) {}
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
-                    Canvas(Modifier.size(64.dp).align(Alignment.BottomEnd)) {
-                        drawCircle(statusFg, size.minDimension / 2, style = Stroke(width = 6.dp.toPx()))
-                        drawLine(statusFg, Offset(size.width * .28f, size.height * .52f),
-                            Offset(size.width * .44f, size.height * .68f), 6.dp.toPx())
-                        drawLine(statusFg, Offset(size.width * .44f, size.height * .68f),
-                            Offset(size.width * .74f, size.height * .36f), 6.dp.toPx())
+                    // 文字放左上，加深色半透明底衬保证在 GIF 上可读
+                    Column(Modifier.padding(14.dp).background(
+                        Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(if (working) "工作中" else "未激活", fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                            color = Color.White)
                     }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MiniCountCard("已启用功能", "$enabledFeatures / 4", onOpenSettings)
-                MiniCountCard("识屏作用域", if (scopeCount >= 0) "$scopeCount 个应用" else "读取失败", onOpenSettings)
+                val quote = remember { randomQuote() }
+                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceBright,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp)) {
+                    Column(Modifier.fillMaxSize().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(quote.text, fontSize = 13.sp, lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurface, maxLines = 3)
+                        Text("—— ${quote.author}", fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.End))
+                    }
+                }
+                MiniCountCard("识屏作用域", if (scopeCount >= 0) "$scopeCount 个应用" else "读取失败")
             }
         }
 
@@ -296,9 +356,9 @@ private fun AmadeusHome(
 }
 
 @Composable
-private fun MiniCountCard(label: String, value: String, onClick: () -> Unit) {
+private fun MiniCountCard(label: String, value: String) {
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceBright,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp).clickable(onClick = onClick)) {
+        modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp)) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, fontSize = 20.sp, fontWeight = FontWeight.Medium,
@@ -342,6 +402,7 @@ private fun AmadeusSettings(
     onOpenDock: () -> Unit,
     onOpenRecents: () -> Unit,
     onOpenDrawer: () -> Unit,
+    onOpenLockScreen: () -> Unit,
     onOpenAbout: () -> Unit,
     wallpaperMode: Int = 0,
     onWallpaperModeChange: (Int) -> Unit = {},
@@ -398,6 +459,8 @@ private fun AmadeusSettings(
                 ClickRow("多任务", "全部清除按钮位置、底部距离", onOpenRecents)
                 Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickRow("桌面", "应用网格铺满桌面、左右滑翻页", onOpenDrawer)
+                Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow("锁屏", "相机快捷方式长按/点一下切换", onOpenLockScreen)
             }
         }
 
@@ -480,6 +543,7 @@ private fun DetailScreen(
         Detail.Dock -> DockDetail(onBack)
         Detail.Recents -> RecentsDetail(onBack)
         Detail.Drawer -> DrawerDetail(onBack)
+        Detail.LockScreen -> LockScreenDetail(onBack)
         Detail.About -> AboutDetail(onBack)
         Detail.Blocked -> BlockedDetail(controller, onBack)
     }
@@ -561,6 +625,15 @@ private fun DrawerDetail(onBack: () -> Unit) {
     ShellPage("桌面", onBack = onBack) { bottom ->
         Column(Modifier.padding(bottom = bottom)) {
             DrawerSettingsScreen()
+        }
+    }
+}
+
+@Composable
+private fun LockScreenDetail(onBack: () -> Unit) {
+    ShellPage("锁屏", onBack = onBack) { bottom ->
+        Column(Modifier.padding(bottom = bottom)) {
+            LockScreenSettingsScreen()
         }
     }
 }
