@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.local.sunwindowdemo.core.ui.*
 import java.io.File
@@ -45,6 +46,7 @@ private fun writeConf(key: String, value: Boolean) {
 
 @Composable
 fun DrawerSettingsScreen() {
+    val context = LocalContext.current
     var enabled by remember { mutableStateOf(readConf("enabled", false)) }
     var longEdit by remember { mutableStateOf(readConf("longedit", true)) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -53,10 +55,12 @@ fun DrawerSettingsScreen() {
             ToggleRow("关闭抽屉模式", value = enabled) {
                 enabled = it
                 writeConf("enabled", it)
+                toastRestart(context)
             }
             ToggleRow("长按编辑", value = longEdit) {
                 longEdit = it
                 writeConf("longedit", it)
+                toastRestart(context)
             }
         }
     }

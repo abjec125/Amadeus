@@ -730,9 +730,10 @@ final class WindowControls {
             float touchLength=Math.max(dp(120),length+dp(64)),touchDepth=dp(72);
             if(landscape)rect(5,handleLeft?Math.min(x,x-handleOffset+dp(12))-touchDepth:Math.max(x+w,x+w+handleOffset-dp(12)),
                 y+h/2-touchLength/2,touchDepth,touchLength);
-            // 白条热区下移到窗口底边之外，避免侵入窗口底部遮挡应用底部按钮
-            // （如微信发送键）。原为 y+h+handleOffset-dp(12)，热区顶部伸进窗口 12dp。
-            else rect(5,x+w/2-touchLength/2,y+h+handleOffset+dp(4),touchLength,touchDepth);
+            // 白条热区贴住内挤后的内容底边：内容四周内挤 12dp，白条需同步上移 12dp
+            // （dp(24) = 原 dp(12) + 内挤 12dp），否则白条落在外框底边、离内容一截，
+            // 竖屏缩放（上划缩小/下划放大）够不着。发送键遮挡由内容内挤负责。
+            else rect(5,x+w/2-touchLength/2,y+h+handleOffset-dp(24),touchLength,touchDepth);
         }
         layoutContactInput();
         // index 7 = normal 大窗顶部拖动把手（压在窗口上沿中央）
@@ -745,11 +746,12 @@ final class WindowControls {
         if(views.size()>9){
             if(inputPending){views.get(8).setVisibility(View.GONE);views.get(9).setVisibility(View.GONE);}
             else{
-                // 缩放把手热区以窗口角为圆心、跨窗口边界（内半 + 外半），避免侵入应用底部按钮
-                // （如微信右下角发送键）。原来 44dp 全在窗口内，正好盖住发送键导致点不动。
-                float cs=dp(24);
-                rect(8,x-cs/2,y+h-cs/2,cs,cs);
-                rect(9,x+w-cs/2,y+h-cs/2,cs,cs);
+                // 缩放把手热区：窗口内尺寸由设置"拖拽热区"(heat, 36..72dp)决定，
+                // 再向窗口外固定延伸 24dp，按外沿附近也能抓住、拖拽滑出不易丢。
+                // 内容已内挤 12dp、底部按钮（微信发送键）上移，窗口内 36dp 不挡它。
+                float cin=dp(new Config(c).heat()),cout=dp(24),cs=cin+cout;
+                rect(8,x-cin,y+h-cin,cs,cs);
+                rect(9,x+w-cin,y+h-cin,cs,cs);
                 views.get(8).invalidate();views.get(9).invalidate();
             }
         }

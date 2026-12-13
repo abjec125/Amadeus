@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.local.sunwindowdemo.core.ui.*
 import java.io.File
@@ -43,6 +44,7 @@ private fun writeLockConf(key: String, value: Boolean) {
 
 @Composable
 fun LockScreenSettingsScreen() {
+    val context = LocalContext.current
     var enabled by remember { mutableStateOf(readLockConf("enabled", false)) }
     var longPress by remember { mutableStateOf(readLockConf("longPress", true)) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -51,10 +53,12 @@ fun LockScreenSettingsScreen() {
             ToggleRow("覆盖系统触发方式", value = enabled) {
                 enabled = it
                 writeLockConf("enabled", it)
+                toastRestart(context)
             }
             ToggleRow("长按触发（关闭则点一下直接开）", value = longPress, enabled = enabled) {
                 longPress = it
                 writeLockConf("longPress", it)
+                toastRestart(context)
             }
         }
     }

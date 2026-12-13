@@ -1,5 +1,7 @@
 package dev.local.sunwindowdemo.core.ui
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -236,4 +238,11 @@ fun Glyph(kind: String, container: Color = MaterialTheme.colorScheme.surfaceCont
             }
         }
     }
+}
+
+/** 设置改动后统一提示：需重启作用域才生效。 */
+fun toastRestart(context: Context) {
+    try {
+        Toast.makeText(context, "重启作用域生效", Toast.LENGTH_SHORT).show()
+    } catch (_: Throwable) {}
 }

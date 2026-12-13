@@ -552,6 +552,10 @@ private fun DetailScreen(
 @Composable
 private fun WindowDetail(controller: WindowController, navigate: (Page) -> Unit, onBack: () -> Unit,
                          onOpenBlocked: () -> Unit) {
+    val context = LocalContext.current
+    // 小窗设置改动后统一提示需重启作用域；包一层回调，不改各 Screen 内部。
+    val bool2: (String, Boolean) -> Unit = { k, v -> controller.boolean(k, v); toastRestart(context) }
+    val num2: (String, Int) -> Unit = { k, v -> controller.number(k, v); toastRestart(context) }
     var section by remember { mutableStateOf<Page?>(null) }
     // 内层返回：小窗二级设置页优先消费手势返回，回到小窗主页（晚注册，优先于外层 detail 的 BackHandler）。
     BackHandler(enabled = section != null) { section = null }
@@ -560,9 +564,9 @@ private fun WindowDetail(controller: WindowController, navigate: (Page) -> Unit,
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp).padding(bottom = 24.dp + bottom)) {
                 when (section) {
-                    Page.Gestures -> GestureScreen(controller.preferences, controller::boolean, controller::number)
-                    Page.Behavior -> BehaviorScreen(controller.preferences, controller::boolean, controller::number)
-                    Page.Prevention -> PreventionScreen(controller.preferences, controller::boolean, onOpenBlocked)
+                    Page.Gestures -> GestureScreen(controller.preferences, bool2, num2)
+                    Page.Behavior -> BehaviorScreen(controller.preferences, bool2, num2)
+                    Page.Prevention -> PreventionScreen(controller.preferences, bool2, onOpenBlocked)
                     Page.Diagnostics -> DiagnosticsScreen(controller)
                     else -> Text("该设置暂不可用", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -585,6 +589,8 @@ private fun WindowDetail(controller: WindowController, navigate: (Page) -> Unit,
             )
             GroupTitle("小窗设置")
             SettingsGroup {
+                SliderRow("拖拽热区", value = controller.preferences.heat, range = 36..72,
+                    unit = " dp") { num2("heat", it) }
                 SettingRow("触发限制", subtitle = "横屏/键盘禁用、指定应用",
                     onClick = { section = Page.Prevention })
                 SettingRow("诊断与恢复", subtitle = "后端连接、测试与恢复",

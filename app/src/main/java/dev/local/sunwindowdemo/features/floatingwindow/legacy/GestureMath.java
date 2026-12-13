@@ -36,6 +36,6 @@ final class GestureMath {
     }
     static float dragScale(float start, float delta, int logicalAxis) {
         if (logicalAxis<=0) throw new IllegalArgumentException("axis");
-        return Math.max(.28f,start+1.5f*delta/logicalAxis);
+        return Math.max(.28f,start+1.0f*delta/logicalAxis);
     }
 }

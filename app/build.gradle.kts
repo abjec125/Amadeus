@@ -12,7 +12,7 @@ android {
         minSdk = 34
         targetSdk = 37
         versionCode = 397
-        versionName = "1.2"
+        versionName = "1.2fix"
     }
     flavorDimensions += "product"
     productFlavors {
