@@ -591,6 +591,10 @@ private fun WindowDetail(controller: WindowController, navigate: (Page) -> Unit,
             SettingsGroup {
                 SliderRow("拖拽热区", value = controller.preferences.heat, range = 36..72,
                     unit = " dp") { num2("heat", it) }
+                SettingRow("小窗入口与菜单", subtitle = "手势、热区、菜单外观",
+                    onClick = { section = Page.Gestures })
+                SettingRow("窗口与多任务", subtitle = "窗口行为、上滑挂起小窗",
+                    onClick = { section = Page.Behavior })
                 SettingRow("触发限制", subtitle = "横屏/键盘禁用、指定应用",
                     onClick = { section = Page.Prevention })
                 SettingRow("诊断与恢复", subtitle = "后端连接、测试与恢复",

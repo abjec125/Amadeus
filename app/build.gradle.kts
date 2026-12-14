@@ -25,10 +25,18 @@ android {
         create("window") {
             dimension = "product"
             // Amadeus 集成版：全新包名，小窗用补全计划原装逻辑 + 长按识屏
-            applicationId = "com.amadeus.module"
+            applicationId = "io.github.abjec125.amadeus"
             proguardFile("proguard-window.pro")
             resValue("string", "app_name", "Amadeus")
             resValue("string", "description", "澎湃小窗 · 长按识屏")
+        }
+        // iDroid 触感/音质移植的独立验证模块：不混入 Amadeus，验证OK后再集成。
+        create("haptic") {
+            dimension = "product"
+            applicationId = "com.amadeus.haptic"
+            proguardFile("proguard-window.pro")
+            resValue("string", "app_name", "iDroid Haptics Lab")
+            resValue("string", "description", "iDroid 触感与音质移植验证")
         }
     }
     signingConfigs {
@@ -48,6 +56,13 @@ android {
             signingConfig = signingConfigs.getByName("demoUpdate")
         }
         getByName("debug") { signingConfig = signingConfigs.getByName("demoUpdate") }
+    }
+    // 独立验证模块：复用 window flavor 的导航 UI 源码，仅为通过 MainActivity 的编译引用；
+    // 真正加载的入口由 haptic 自己的 java_init.list 决定。
+    sourceSets {
+        getByName("haptic") {
+            java.srcDirs("src/window/java")
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging.resources {

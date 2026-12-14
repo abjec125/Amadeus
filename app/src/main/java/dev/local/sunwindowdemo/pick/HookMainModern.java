@@ -435,7 +435,7 @@ public final class HookMainModern {
     /** 面板关闭后拉回原应用并恢复自动旋转。 */
     private static void returnToApp(Context ctx) {
         try {
-            Uri uri = Uri.parse("content://com.amadeus.module.pickconfig/config");
+            Uri uri = Uri.parse("content://io.github.abjec125.amadeus.pickconfig/config");
             Bundle b = ctx.getContentResolver().call(uri, "get_return_pkg", null, null);
             String pkg = b == null ? "" : b.getString("pkg", "");
             try {

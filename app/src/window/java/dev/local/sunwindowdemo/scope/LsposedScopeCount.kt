@@ -7,7 +7,7 @@ import java.io.File
 
 /** 读取 LSPosed 数据库中本模块勾选的作用域数量。root 复制 db 后用只读方式查询。 */
 object LsposedScopeCount {
-    private const val MODULE_PKG = "com.amadeus.module"
+    private const val MODULE_PKG = "io.github.abjec125.amadeus"
 
     fun read(context: Context): Int? = runCatching {
         val dir = File(context.filesDir, "lspd")

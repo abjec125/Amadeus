@@ -26,7 +26,7 @@ import java.io.InputStreamReader;
  * 模块进程可在 KernelSU/APatch/Magisk 里单独授予 root。
  */
 public class ConfigProvider extends ContentProvider {
-    public static final String AUTH = "com.amadeus.module.pickconfig";
+    public static final String AUTH = "io.github.abjec125.amadeus.pickconfig";
     public static final Uri URI = Uri.parse("content://" + AUTH + "/config");
     private static final String TAG = "FlymeImgPick";
     /** 方案一触发时记住目标包名与时间，识屏面板关闭后由 hook 读回并拉起。 */

@@ -7,7 +7,7 @@ import java.io.File;
 public final class ModuleIdentity {
     public static final String FULL_PACKAGE="dev.nativecomplements.module";
     // Amadeus 集成版：沿用独立小窗身份语义（standalone=true），但用全新包名。
-    public static final String WINDOW_PACKAGE="com.amadeus.module";
+    public static final String WINDOW_PACKAGE="io.github.abjec125.amadeus";
     public static final ModuleIdentity CURRENT=forPackage(BuildConfig.APPLICATION_ID);
     private final String packageName;
     private final boolean window;

@@ -14,7 +14,7 @@ import java.io.FileNotFoundException;
 /** 给系统 Sharesheet 提供可读取的图片 URI，保证大图预览正常显示。 */
 public class ExtractFileProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "com.amadeus.module.pickfile";
+    public static final String AUTHORITY = "io.github.abjec125.amadeus.pickfile";
     private static final String FILE_NAME = "shared_image.png";
 
     public static Uri sharedUri() {

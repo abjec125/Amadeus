@@ -17,10 +17,10 @@
 
         <!-- ===== Amadeus 长按识屏组件（功能合并） ===== -->
         <provider android:name=".pick.ConfigProvider"
-            android:authorities="com.amadeus.module.pickconfig"
+            android:authorities="io.github.abjec125.amadeus.pickconfig"
             android:exported="true" android:process=":pick" />
         <provider android:name=".pick.ExtractFileProvider"
-            android:authorities="com.amadeus.module.pickfile"
+            android:authorities="io.github.abjec125.amadeus.pickfile"
             android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".pick.SettingsActivity" android:exported="true"
             android:excludeFromRecents="true" android:taskAffinity="" />

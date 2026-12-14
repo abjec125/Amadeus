@@ -1,0 +1,30 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:node="remove" />
+    <uses-feature android:name="android.hardware.telephony" tools:node="remove" />
+    <application>
+        <receiver android:name=".core.WindowBackendEligibility" tools:node="remove" />
+        <activity android:name=".MainActivity" tools:node="remove" />
+        <activity android:name=".DiagnosticActivity" tools:node="remove" />
+        <activity android:name=".SettingsActivity" tools:node="remove" />
+        <service android:name=".features.diagnostics.DiagnosticsRecordingService" tools:node="remove" />
+        <provider android:name=".features.diagnostics.DiagnosticsProvider" tools:node="remove" />
+        <provider android:name=".features.callblocking.CallBlockingProvider" tools:node="remove" />
+        <provider android:name=".features.smsblocking.SmsBlockingProvider" tools:node="remove" />
+        <provider android:name=".features.motion.MotionProvider" tools:node="remove" />
+        <provider android:name=".features.iconlayers.IconLayerProvider" tools:node="remove" />
+        <provider android:name=".features.edgetouch.EdgeTouchProvider" tools:node="remove" />
+        <receiver android:name=".features.edgetouch.NativeEdgeTouch$LifecycleReceiver" tools:node="remove" />
+        <provider android:name=".features.shade.ShadeProvider" tools:node="remove" />
+        <provider android:name=".features.barrage.BarrageProvider" tools:node="remove" />
+        <provider android:name=".features.gamemode.GameModeProvider" tools:node="remove" />
+        <provider android:name=".features.suggestions.SuggestionSmsReceiver" tools:node="remove" />
+        <provider android:name=".features.suggestions.SuggestionProvider" tools:node="remove" />
+        <provider android:name=".ConfigProvider" tools:node="remove" />
+        <provider android:name=".features.navbar.NavbarProvider" tools:node="remove" />
+    </application>
+</manifest>
