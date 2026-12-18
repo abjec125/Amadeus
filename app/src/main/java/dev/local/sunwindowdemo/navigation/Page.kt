@@ -12,4 +12,5 @@ enum class Page(val title: String) {
     GameHandle("小白条位置"),
     SystemControls("状态栏与控制中心"),
     Dock("Dock 栏"), Recents("多任务"),
+    SystemUi("系统界面"),
 }

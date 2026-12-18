@@ -67,6 +67,16 @@ fun ModuleApp(
     openIconApp: (String) -> Unit = {},
     openBackgroundApp: (String) -> Unit = {},
     openBackgroundAdvanced: (String) -> Unit = {},
+    // 与 window flavor 的 MainActivity 调用签名保持一致（full 产品不使用这些首选项，忽略即可）。
+    uiPrefs: UiPreferences? = null,
+    onDarkFollow: (Boolean) -> Unit = {},
+    onDarkOverride: (Boolean) -> Unit = {},
+    onDynamic: (Boolean) -> Unit = {},
+    themeRevision: Int = 0,
+    wallpaperMode: Int = 0,
+    onWallpaperModeChange: (Int) -> Unit = {},
+    wallpaperRevision: Int = 0,
+    onWallpaperChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var iconBatch by rememberSaveable { mutableStateOf(false) }

@@ -1,6 +1,9 @@
 package dev.local.sunwindowdemo
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,6 +53,25 @@ open class MainActivity : ComponentActivity() {
         }
         if (intent.action == "recover") controller.restore()
         requestStartupRoot()
+        // 音量条高度：App 启动时把当前配置推给 SystemUI（覆盖其重启后 hook 侧状态丢失）
+        pushVolumeOffset()
+        registerVolumeConfigReceiver()
+    }
+    /** SystemUI hook 在音量条创建时才注册接收器（晚于 App 启动），此时它会请求回推配置。 */
+    private fun registerVolumeConfigReceiver() {
+        try {
+            val filter = IntentFilter(dev.local.sunwindowdemo.features.shade.ShadeStore.VOLUME_CONFIG_REQUEST_ACTION)
+            applicationContext.registerReceiver(object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) { pushVolumeOffset() }
+            }, filter, Context.RECEIVER_EXPORTED)
+        } catch (_: Exception) {}
+    }
+    private fun pushVolumeOffset() {
+        try {
+            dev.local.sunwindowdemo.features.shade.ShadeStore.setVolumeOffset(this,
+                dev.local.sunwindowdemo.features.shade.ShadeStore.volumeOffsetEnabled(this),
+                dev.local.sunwindowdemo.features.shade.ShadeStore.volumeOffset(this))
+        } catch (_: Exception) {}
     }
     private fun requestStartupRoot() {
         if (javaClass == MainActivity::class.java) {

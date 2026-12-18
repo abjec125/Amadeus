@@ -10,9 +10,26 @@ import java.util.function.Consumer;
 final class ProductFeatures {
     private ProductFeatures() {}
     static void installServer(XposedModule module,ClassLoader loader,Consumer<String> note) {}
-    static void installSystemUi(XposedModule module,ClassLoader loader,Consumer<String> note) {}
+    static void installSystemUi(XposedModule module,ClassLoader loader,Consumer<String> note) {
+        // 类原生音量条高度调整
+        try{dev.local.sunwindowdemo.features.shade.VolumeDialogOffset.install(module,loader,note);}
+        catch(Throwable unavailable){note.accept("VOLUME_OFFSET_INSTALL_FAILED "+unavailable.getClass().getSimpleName());}
+        // 电源键亮屏动画起点位置
+        try{dev.local.sunwindowdemo.features.lockscreen.PowerButtonRevealHook.install(module,loader,note);}
+        catch(Throwable unavailable){note.accept("POWER_REVEAL_INSTALL_FAILED "+unavailable.getClass().getSimpleName());}
+    }
     static void installNotifications(XposedModule module,ClassLoader loader,Consumer<String> note) {}
-    static void connectSystemUi(android.app.Application app,Consumer<String> note) {}
+    static void connectSystemUi(android.app.Application app,Consumer<String> note) {
+        // 互传进度胶囊（hook 兜底状态栏 chip）
+        try{dev.local.sunwindowdemo.features.shade.TransferChip.connect(app);}
+        catch(RuntimeException unavailable){note.accept("TRANSFER_CHIP_CONNECT_FAILED "+unavailable.getClass().getSimpleName());}
+        // 类原生音量条高度调整
+        try{dev.local.sunwindowdemo.features.shade.VolumeDialogOffset.connect(app);}
+        catch(RuntimeException unavailable){note.accept("VOLUME_OFFSET_CONNECT_FAILED "+unavailable.getClass().getSimpleName());}
+        // 电源键亮屏动画起点位置
+        try{dev.local.sunwindowdemo.features.lockscreen.PowerButtonRevealHook.connect(app);}
+        catch(RuntimeException unavailable){note.accept("POWER_REVEAL_CONNECT_FAILED "+unavailable.getClass().getSimpleName());}
+    }
     static void installLauncher(XposedModule module,ClassLoader loader,Consumer<String> note) {}
     static void connectLauncher(Context context) {}
     static Consumer<Intent> createInput(FrameworkAccess access,Context context,Object root,Object lock,Handler handler,Consumer<String> log){return null;}

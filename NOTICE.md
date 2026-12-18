@@ -43,6 +43,14 @@ Amadeus 是 [AIXINJUELUOAI/NativeComplements](https://github.com/AIXINJUELUOAI/N
 - HyperNavBar Rules（MIT，Copyright (c) 2025 Ianzb）：早期版本曾使用其规则模板，当前版本已移除，不再分发相关数据与转换器。
 - libxposed API 101.0.1：仅编译期依赖（compile-only）。
 
+### Amadeus 互传（MIT）
+「Amadeus 互传」功能基于以下两个开源项目的代码实现，在其基础上适配了 Root 获取 P2P MAC、胶囊进度通知、透明选设备页等；原版权声明与 MIT 许可随分发保留：
+
+- kmod-midori/CatShare（MIT，Copyright 2025 Midori Kochiya）`https://github.com/kmod-midori/CatShare`
+- HotKids/EasyShare（MIT，Copyright 2025 Midori Kochiya）`https://github.com/HotKids/EasyShare`
+
+EasyShare 本身亦基于 CatShare 开发，此处一并注明。感谢两位原作者及贡献者。
+
 上游完整的逐版本声明、PR 致谢与来源链接，见：
 `https://github.com/AIXINJUELUOAI/NativeComplements/blob/main/NOTICE.md`
 

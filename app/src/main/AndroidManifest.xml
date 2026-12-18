@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <permission android:name="${applicationId}.CONTROL" android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.CONTROL" />
+    <!-- Amadeus 互传：内部广播权限（漏掉会导致通知接收/拒绝按钮广播被拦截） -->
+    <permission android:name="${applicationId}.INTERNAL_BROADCASTS" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.INTERNAL_BROADCASTS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -10,9 +13,24 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <queries><package android:name="com.android.systemui"/><package android:name="com.google.android.apps.nexuslauncher"/><package android:name="com.android.launcher3"/><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent></queries>
-<uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <application android:label="@string/app_name" android:description="@string/description" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true" android:theme="@style/Theme.NativeComplements" android:enableOnBackInvokedCallback="true">
+    <!-- ===== Amadeus 互传 权限 ===== -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.LOCAL_MAC_ADDRESS" />
+    <application android:name="io.github.abjec125.amadeus.share.MyApplication" android:label="@string/app_name" android:description="@string/description" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true" android:theme="@style/Theme.NativeComplements" android:enableOnBackInvokedCallback="true">
         <receiver android:name=".core.WindowBackendEligibility" android:enabled="true" android:exported="false" android:directBootAware="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
         </receiver>
@@ -46,5 +64,38 @@
         <provider android:name=".features.suggestions.SuggestionProvider" android:authorities="${applicationId}.suggestions" android:exported="true" android:directBootAware="true" />
         <provider android:name=".ConfigProvider" android:authorities="${applicationId}.settings" android:exported="true" />
         <provider android:name=".features.navbar.NavbarProvider" android:authorities="${applicationId}.navbar" android:exported="true" android:directBootAware="true" />
+
+        <!-- ===== Amadeus 互传 组件（全限定名，包名 io.github.abjec125.amadeus.share）===== -->
+        <activity android:name="io.github.abjec125.amadeus.share.ShareActivity" android:exported="true" android:label="@string/send" android:theme="@style/Theme.AmadeusShareTransparent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <activity android:name="io.github.abjec125.amadeus.share.StartReceiverActivity" android:exported="false" android:theme="@style/Theme.Transparent" />
+        <activity android:name="io.github.abjec125.amadeus.share.SettingsActivity" android:exported="false" android:label="@string/title_activity_settings" android:theme="@style/Theme.AmadeusShare" />
+        <!-- 互传主界面：去掉 LAUNCHER，改由 Amadeus 设置页二级菜单拉起 -->
+        <activity android:name="io.github.abjec125.amadeus.share.MainActivity" android:exported="true" android:theme="@style/Theme.AmadeusShare">
+            <intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>
+        </activity>
+        <service android:name="io.github.abjec125.amadeus.share.services.ReceiverTileService" android:enabled="true" android:exported="true" android:icon="@drawable/ic_tile_microwave" android:label="@string/tile_receiver_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name="io.github.abjec125.amadeus.share.services.P2pReceiverService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="io.github.abjec125.amadeus.share.services.GattServerService" android:enabled="true" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name="io.github.abjec125.amadeus.share.services.P2pSenderService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name="io.github.abjec125.amadeus.share.utils.NotificationUtils$FocusShowReceiver" android:exported="true">
+            <intent-filter><action android:name="io.github.abjec125.amadeus.share.SHOW_TRANSFER_NOTIFICATION" /></intent-filter>
+        </receiver>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileProvider" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/provider_paths" />
+        </provider>
     </application>
 </manifest>

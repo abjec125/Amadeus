@@ -1,0 +1,6 @@
+id=amadeus_antifreeze
+name=Amadeus AntiFreeze
+version=v1
+versionCode=1
+author=abjec125
+description=Keep Amadeus share process unfrozen (cgroup.freeze=0) so BLE GATT and WiFi-P2P callbacks are delivered in background. Only acts while the process is alive.

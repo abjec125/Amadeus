@@ -204,6 +204,12 @@ final class NavbarHost {
         }
         if (application != null) return;
         application = app;
+        // 互传进度胶囊（hook 兜底状态栏 chip）
+        try {
+            dev.local.sunwindowdemo.features.shade.TransferChip.connect(app);
+        } catch (Throwable ignored) {
+            log(module, "TRANSFER_CHIP_CONNECT_FAILED", null);
+        }
         if (handleHost != null) watchWakeAndUnlock(app, main, redrawHandles, module);
         log(module, "IMMERSIVE_CONNECTED", null);
         HandlerThread thread = new HandlerThread("NativeNavbarConfig");

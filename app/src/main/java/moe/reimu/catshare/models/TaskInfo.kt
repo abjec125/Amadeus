@@ -1,0 +1,7 @@
+package io.github.abjec125.amadeus.share.models
+
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
+
+@Parcelize
+data class TaskInfo(val id: Int, val device: DiscoveredDevice, val files: List<FileInfo>) : Parcelable

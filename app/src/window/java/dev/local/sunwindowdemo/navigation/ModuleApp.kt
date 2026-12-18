@@ -120,6 +120,8 @@ fun ModuleApp(
                 detail is Detail.Recents -> "recents"
                 detail is Detail.Drawer -> "drawer"
                 detail is Detail.LockScreen -> "lockscreen"
+                detail is Detail.Share -> "share"
+                detail is Detail.SystemUi -> "systemUi"
                 detail is Detail.About -> "about"
                 detail is Detail.Blocked -> "blocked"
                 tab == Tab.Home -> "home"
@@ -154,6 +156,10 @@ fun ModuleApp(
                     "lockscreen" -> DetailScreen(Detail.LockScreen, controller, uiPrefs, onDarkFollow, onDarkOverride,
                         onDynamic, navigate, appPackage, onBack = { detail = null },
                         onOpenBlocked = { detail = Detail.Blocked })
+                    "share" -> dev.local.sunwindowdemo.navigation.ShareDetail(onBack = { detail = null })
+                    "systemUi" -> DetailScreen(Detail.SystemUi, controller, uiPrefs, onDarkFollow, onDarkOverride,
+                        onDynamic, navigate, appPackage, onBack = { detail = null },
+                        onOpenBlocked = { detail = Detail.Blocked })
                     "about" -> DetailScreen(Detail.About, controller, uiPrefs, onDarkFollow, onDarkOverride,
                         onDynamic, navigate, appPackage, onBack = { detail = null },
                         onOpenBlocked = { detail = Detail.Blocked })
@@ -167,6 +173,8 @@ fun ModuleApp(
                         onOpenRecents = { detail = Detail.Recents },
                         onOpenDrawer = { detail = Detail.Drawer },
                         onOpenLockScreen = { detail = Detail.LockScreen },
+                        onOpenShare = { detail = Detail.Share },
+                        onOpenSystemUi = { detail = Detail.SystemUi },
                         onOpenAbout = { detail = Detail.About },
                         wallpaperMode = wallpaperMode, onWallpaperModeChange = onWallpaperModeChange,
                         onWallpaperChanged = onWallpaperChanged)
@@ -185,6 +193,8 @@ private sealed class Detail {
     data object LockScreen : Detail()
     data object About : Detail()
     data object Blocked : Detail()
+    data object Share : Detail()
+    data object SystemUi : Detail()
 }
 
 // ---------------- Bottom navigation ----------------
@@ -403,6 +413,8 @@ private fun AmadeusSettings(
     onOpenRecents: () -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenLockScreen: () -> Unit,
+    onOpenShare: () -> Unit,
+    onOpenSystemUi: () -> Unit,
     onOpenAbout: () -> Unit,
     wallpaperMode: Int = 0,
     onWallpaperModeChange: (Int) -> Unit = {},
@@ -461,6 +473,10 @@ private fun AmadeusSettings(
                 ClickRow("桌面", "应用网格铺满桌面、左右滑翻页", onOpenDrawer)
                 Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickRow("锁屏", "相机快捷方式长按/点一下切换", onOpenLockScreen)
+                Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow("互传", "发送/接收文件 · 与小米互传等互通", onClick = onOpenShare)
+                Divider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow("系统界面", "音量条高度等系统元素调整", onClick = onOpenSystemUi)
             }
         }
 
@@ -546,6 +562,8 @@ private fun DetailScreen(
         Detail.LockScreen -> LockScreenDetail(onBack)
         Detail.About -> AboutDetail(onBack)
         Detail.Blocked -> BlockedDetail(controller, onBack)
+        Detail.Share -> ShareDetail(onBack)
+        Detail.SystemUi -> SystemUiDetail(onBack)
     }
 }
 
@@ -692,6 +710,44 @@ private fun AboutDetail(onBack: () -> Unit) {
 private fun BlockedDetail(controller: WindowController, onBack: () -> Unit) {
     ShellPage("禁用应用", onBack = onBack) { bottom ->
         AppPickerScreen(controller, bottomInset = bottom)
+    }
+}
+
+/** 系统界面二级页：音量条高度调整（开关 + 自由滑块）。 */
+@Composable
+private fun SystemUiDetail(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(dev.local.sunwindowdemo.features.shade.ShadeStore.volumeOffsetEnabled(context)) }
+    var offset by remember { mutableIntStateOf(dev.local.sunwindowdemo.features.shade.ShadeStore.volumeOffset(context)) }
+    ShellPage("系统界面", onBack = onBack) { bottom ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 24.dp + bottom)) {
+            GroupTitle("音量条")
+            SettingsGroup {
+                ToggleRow("调整音量条高度", value = enabled) { value ->
+                    enabled = value
+                    dev.local.sunwindowdemo.features.shade.ShadeStore.setVolumeOffset(context, value, offset)
+                }
+                if (enabled) {
+                    SliderRow("高度偏移", subtitle = "负值为上移，正值为下移",
+                        value = offset, range = -240..240, unit = " dp") { value ->
+                        offset = value
+                        dev.local.sunwindowdemo.features.shade.ShadeStore.setVolumeOffset(context, enabled, value)
+                    }
+                }
+                Hint("调整后按一次音量键即可看到效果。")
+            }
+        }
+    }
+}
+
+/** 互传二级页：复用 Amadeus 的 SettingsPage（壁纸背景 + 顶栏返回 + 底部导航），只嵌入互传内容。 */
+@Composable
+fun ShareDetail(onBack: () -> Unit) {
+    ShellPage("Amadeus share", onBack = onBack) { bottom ->
+        Column(Modifier.fillMaxSize().padding(bottom = bottom)) {
+            io.github.abjec125.amadeus.share.MainScreen(embedded = true)
+        }
     }
 }
 

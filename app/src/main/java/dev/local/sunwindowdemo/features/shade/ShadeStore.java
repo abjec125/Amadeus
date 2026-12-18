@@ -28,6 +28,8 @@ public final class ShadeStore {
         Bundle result = new Bundle();
         result.putBoolean("enabled", preferences(context).getBoolean("enabled", false));
         result.putInt("statusBarOffset", offset(context));
+        result.putBoolean("volumeOffsetEnabled", volumeOffsetEnabled(context));
+        result.putInt("volumeOffset", volumeOffset(context));
         result.putInt("notificationIconScale", iconScale(context, true));
         result.putInt("systemIconScale", iconScale(context, false));
         QsGridPreferences.writeTo(context, result);
@@ -189,5 +191,29 @@ public final class ShadeStore {
         preferences(context).edit().putBoolean("enabled", enabled).apply();
         context.sendBroadcast(new Intent(CHANGED).setPackage(SYSTEM_UI), null,
                 BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+    }
+
+    // ---- Volume dialog vertical offset (类原生音量条高度) ----
+    // 配置通过广播 extra 直接传给 SystemUI hook（window flavor 移除了 ShadeProvider，
+    // 无法走 ContentProvider.read()），因此 setter 每次都带全量值，保证 hook 侧无状态丢失。
+    public static final String VOLUME_OFFSET_ACTION = "io.github.abjec125.amadeus.VOLUME_OFFSET";
+    public static final String VOLUME_CONFIG_REQUEST_ACTION = "io.github.abjec125.amadeus.VOLUME_CONFIG_REQUEST";
+    public static final String EXTRA_VOLUME_ENABLED = "volume_offset_enabled";
+    public static final String EXTRA_VOLUME_DP = "volume_offset";
+
+    public static boolean volumeOffsetEnabled(Context context) {
+        return preferences(context).getBoolean("volume_offset_enabled", false);
+    }
+
+    public static int volumeOffset(Context context) {
+        return preferences(context).getInt("volume_offset", 0);
+    }
+
+    public static void setVolumeOffset(Context context, boolean enabled, int dp) {
+        preferences(context).edit().putBoolean("volume_offset_enabled", enabled)
+                .putInt("volume_offset", dp).apply();
+        Intent intent = new Intent(VOLUME_OFFSET_ACTION).setPackage(SYSTEM_UI)
+                .putExtra(EXTRA_VOLUME_ENABLED, enabled).putExtra(EXTRA_VOLUME_DP, dp);
+        context.sendBroadcast(intent);
     }
 }

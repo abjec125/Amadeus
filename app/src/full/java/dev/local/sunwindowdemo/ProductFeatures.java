@@ -42,6 +42,9 @@ final class ProductFeatures {
         BarrageHeadsUp.install(module,loader,note);
     }
     static void connectSystemUi(android.app.Application app,Consumer<String> note){
+        // 互传进度胶囊（hook 兜底状态栏 chip）
+        try{dev.local.sunwindowdemo.features.shade.TransferChip.connect(app);}
+        catch(RuntimeException unavailable){note.accept("TRANSFER_CHIP_CONNECT_FAILED "+unavailable.getClass().getSimpleName());}
         try{dev.local.sunwindowdemo.features.shade.LandscapeShade.connect(app);}
         catch(RuntimeException unavailable){note.accept("SHADE_CONNECT_FAILED "+unavailable.getClass().getSimpleName());}
         try{dev.local.sunwindowdemo.features.shade.StatusBarOffset.connect(app);}

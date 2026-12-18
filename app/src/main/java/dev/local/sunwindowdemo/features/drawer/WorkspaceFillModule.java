@@ -118,6 +118,9 @@ public final class WorkspaceFillModule extends XposedModule {
                             if (!readEnabled()) return result;
                             String addedPkg = String.valueOf(chain.getArg(0));
                             note("PACKAGE_ADDED " + addedPkg + ", schedule fill");
+                            // shell/pm 重新安装 = 用户明确要这个 app 回来：从黑名单移除，
+                            // 否则之前被误判进黑名单的 app（测试包/系统包）永远无法自动上桌面。
+                            unblacklist(addedPkg);
                             Object callbacks = chain.getThisObject();
                             Object executor = fieldOrGetter(callbacks, "taskExecutor");
                             if (executor == null) { note("NO taskExecutor"); return result; }
@@ -449,6 +452,33 @@ public final class WorkspaceFillModule extends XposedModule {
             }
         } catch (Throwable ignored) {}
         return null;
+    }
+
+    /** 从持久黑名单移除指定包名（shell/pm 重装 app 时调用，允许重新铺回桌面）。 */
+    private void unblacklist(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        String BLACK = "/data/data/com.google.android.apps.nexuslauncher/files/desk_removed.conf";
+        try {
+            java.io.File bf = new java.io.File(BLACK);
+            if (!bf.exists()) return;
+            java.util.List<String> keep = new ArrayList<>();
+            BufferedReader br = new BufferedReader(new FileReader(bf));
+            String ln;
+            boolean changed = false;
+            while ((ln = br.readLine()) != null) {
+                String t = ln.trim();
+                if (t.isEmpty()) continue;
+                if (t.equals(pkg)) { changed = true; continue; }
+                keep.add(t);
+            }
+            br.close();
+            if (!changed) return;
+            StringBuilder sb = new StringBuilder();
+            for (String p : keep) sb.append(p).append('\n');
+            java.io.FileWriter fw = new java.io.FileWriter(bf, false);
+            fw.write(sb.toString()); fw.close();
+            note("UNBLACKLIST " + pkg + " (was in desk_removed.conf)");
+        } catch (Throwable t) { note("unblacklist err " + t); }
     }
 
     private boolean readEnabled() {

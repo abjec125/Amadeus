@@ -7,4 +7,31 @@
         <item name="android:windowBackground">#F0F0F7</item>
         <item name="android:colorAccent">#476452</item>
     </style>
+
+    <!-- Amadeus 互传主题 -->
+    <style name="Theme.AmadeusShare" parent="android:style/Theme.Material.Light.NoActionBar" />
+    <!-- Amadeus 互传「选择设备」页：透明浮层，能看到后面的桌面/内容 -->
+    <style name="Theme.AmadeusShareTransparent" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+    <style name="Theme.Transparent" parent="android:style/Theme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <!-- 透明保活 Activity 禁用窗口切换动画 -->
+        <item name="android:windowAnimationStyle">@style/Animation.TransparentNoAnim</item>
+    </style>
+    <style name="Animation.TransparentNoAnim" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+        <item name="android:windowShowAnimation">@null</item>
+        <item name="android:windowHideAnimation">@null</item>
+    </style>
 </resources>
